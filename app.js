@@ -1484,23 +1484,3 @@ function supplyChainApp() {
     }
   };
 }
-
-async loadMasterBase() {
-      const safeRead = (tableName) =>
-        this.callApi('READ', { table: tableName }).catch((err) => {
-          console.warn(`Gagal baca tabel ${tableName}:`, err.message);
-          return { data: [] };
-        });
-
-      const [skuRes, whRes, binRes, roleRes] = await Promise.all([
-        safeRead('Items_SKU'),
-        safeRead('Warehouses'),
-        safeRead('Bin_Locations'),
-        safeRead('Roles_RBAC')
-      ]);
-
-      this.skus = skuRes.data || [];
-      this.warehouses = whRes.data || [];
-      this.bins = binRes.data || [];
-      this.roles = roleRes.data || [];
-    },
