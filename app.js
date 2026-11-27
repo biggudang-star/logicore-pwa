@@ -1,544 +1,672 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>LogiCore Enterprise — WMS • TMS • FMS</title>
-  <link rel="manifest" href="./manifest.json" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <style>
-    [x-cloak] { display: none !important; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  </style>
-</head>
-<body class="bg-slate-100 text-slate-800 antialiased" x-data="supplyChainApp()" x-init="init()">
+/**
+ * ============================================================================
+ * KONFIGURASI BACKEND GOOGLE APPS SCRIPT
+ * ============================================================================
+ */
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwrmlxpp_YsgjjNWSz5CIqBKTJmecfsZRK8ng9hLVJ3hDVab1fxJNzqgbL77YkEsjcqDA/exec';
+const DEFAULT_API_KEY = 'wms-tms-fms-rahasia-2026-x9k2p8';
 
-  <!-- TOAST NOTIFICATION -->
-  <div x-show="toast.show" x-transition x-cloak
-       class="fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium flex items-center gap-2"
-       :class="{
-         'bg-emerald-600': toast.type === 'success',
-         'bg-amber-600': toast.type === 'warning',
-         'bg-rose-600': toast.type === 'error'
-       }">
-    <span x-text="toast.message"></span>
-  </div>
+// Registrasi Service Worker PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Registrasi SW gagal:', err);
+    });
+  });
+}
 
-  <!-- ===================================================================== -->
-  <!-- 1. HALAMAN LOGIN                                                      -->
-  <!-- ===================================================================== -->
-  <template x-if="!session">
-    <div class="min-h-screen flex items-center justify-center bg-slate-900 px-4 py-8">
-      <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 sm:p-8">
-        <div class="flex items-center justify-between mb-6">
-          <div>
-            <span class="inline-block px-2.5 py-1 text-xs font-bold tracking-wider uppercase bg-sky-100 text-sky-800 rounded-md">Enterprise Suite</span>
-            <h1 class="text-2xl font-extrabold text-slate-900 mt-1">LogiCore PWA</h1>
-            <p class="text-xs text-slate-500">Integrated WMS • TMS • FMS Platform</p>
-          </div>
-          <button @click="showConfigModal = !showConfigModal" title="Pengaturan URL API"
-                  class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </button>
-        </div>
+function supplyChainApp() {
+  return {
+    // --- Konfigurasi & Sesi ---
+    apiUrl: localStorage.getItem('sc_api_url') || DEFAULT_API_URL,
+    apiKey: localStorage.getItem('sc_api_key') || DEFAULT_API_KEY,
+    showConfigModal: false,
+    session: null, // { user, role }
+    loginForm: { username: '', password: '' },
+    loginLoading: false,
+    loginError: '',
 
-        <!-- Panel Konfigurasi API (Opsional) -->
-        <div x-show="showConfigModal" x-transition class="mb-5 p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-          <p class="text-xs font-bold text-slate-700 uppercase">Endpoint Google Apps Script</p>
-          <div>
-            <label class="block text-xs text-slate-600 mb-1">Web App URL (/exec)</label>
-            <input type="text" x-model="apiUrl" placeholder="https://script.google.com/macros/s/.../exec"
-                   class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-sky-500 outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-600 mb-1">API Key</label>
-            <input type="password" x-model="apiKey"
-                   class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-sky-500 outline-none" />
-          </div>
-          <button @click="saveApiConfig()" class="w-full py-2 bg-slate-800 text-white text-xs font-semibold rounded-lg hover:bg-slate-700">
-            Simpan Konfigurasi
-          </button>
-        </div>
+    // --- Status Sistem & Jaringan ---
+    isOnline: navigator.onLine,
+    isLoading: false,
+    isSyncingLegacy: false,
+    lastSyncTime: localStorage.getItem('sc_last_sync') || 'Belum pernah',
+    offlineQueue: JSON.parse(localStorage.getItem('sc_offline_queue') || '[]'),
+    isFlushingQueue: false,
+    toast: { show: false, type: 'success', message: '' },
 
-        <!-- Error Alert -->
-        <div x-show="loginError" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs" x-text="loginError"></div>
+    // --- Navigasi ---
+    activeTab: 'dashboard',
 
-        <!-- Form Login -->
-        <form @submit.prevent="handleLogin()" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Username / NIK</label>
-            <input type="text" x-model="loginForm.username" required placeholder="Contoh: admin"
-                   class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-600 outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
-            <input type="password" x-model="loginForm.password" required placeholder="••••••••"
-                   class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-600 outline-none" />
-          </div>
-          <button type="submit" :disabled="loginLoading"
-                  class="w-full py-3 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md transition">
-            <span x-show="!loginLoading">Masuk ke Sistem</span>
-            <span x-show="loginLoading">Memverifikasi...</span>
-          </button>
-        </form>
-      </div>
-    </div>
-  </template>
+    // --- Data Modul ---
+    summary: {
+      scope: '-',
+      wms: { total_sku: 0, total_stock_qty: 0, pending_pick_lines: 0, completed_pick_lines: 0 },
+      tms: { total_do: 0, ready_to_ship: 0, in_transit: 0, delivered: 0, failed_return: 0, otif_pct: 100, active_manifests: 0 },
+      fms: { total_vehicles: 0, operational_vehicles: 0, in_maintenance: 0 }
+    },
+    pickList: [],
+    pickSearch: '',
+    pickStatusFilter: 'OPEN',
+    pickQuantities: {},
 
-  <!-- ===================================================================== -->
-  <!-- 2. SHELL APLIKASI UTAMA (DESKTOP SIDEBAR + MOBILE BOTTOM BAR)         -->
-  <!-- ===================================================================== -->
-  <template x-if="session">
-    <div class="min-h-screen flex flex-col md:flex-row pb-20 md:pb-0">
+    shipments: [],
+    manifests: [],
+    tmsSubTab: 'pod', // 'pod' | 'shipments'
+    podForm: {
+      shipment_id: '',
+      manifest_id: '',
+      driver_id: '',
+      vehicle_id: '',
+      receiver_name: '',
+      receiver_role: 'Staff Gudang / Toko',
+      pod_status: 'FULL_DELIVERED',
+      reject_reason: '',
+      photo_base64: '',
+      actual_lat_long: ''
+    },
+    gettingGps: false,
 
-      <!-- DESKTOP SIDEBAR -->
-      <aside class="hidden md:flex md:flex-col md:w-64 bg-slate-900 text-slate-200 shrink-0">
-        <div class="p-5 border-b border-slate-800">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 font-black">LC</div>
-            <div>
-              <h2 class="font-bold text-white text-base leading-tight">LogiCore</h2>
-              <p class="text-[11px] text-slate-400">WMS • TMS • FMS</p>
-            </div>
-          </div>
-        </div>
+    vehicles: [],
+    fuelLogs: [],
+    fuelForm: {
+      vehicle_id: '',
+      odometer_km: '',
+      fuel_type: 'BIOSOLAR',
+      liters: '',
+      total_cost_idr: '',
+      receipt_photo_base64: ''
+    },
 
-        <nav class="flex-1 p-4 space-y-1.5">
-          <template x-for="menu in availableMenus" :key="menu.id">
-            <button @click="activeTab = menu.id"
-                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition"
-                    :class="activeTab === menu.id ? 'bg-sky-600 text-white shadow' : 'text-slate-300 hover:bg-slate-800'">
-              <span x-text="menu.label"></span>
-            </button>
-          </template>
-        </nav>
+    // --- Barcode Scanner ---
+    scannerOpen: false,
+    html5QrInstance: null,
+    lastScannedCode: '',
 
-        <div class="p-4 border-t border-slate-800 text-xs space-y-2">
-          <div class="bg-slate-800/80 p-3 rounded-xl">
-            <p class="font-bold text-white truncate" x-text="session.user.full_name"></p>
-            <p class="text-sky-400 font-medium" x-text="session.role?.role_name || session.user.role_id"></p>
-            <p class="text-slate-400 mt-0.5" x-text="'Cabang: ' + session.user.assigned_warehouse_id"></p>
-          </div>
-          <button @click="logout()" class="w-full py-2 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 font-semibold">
-            Keluar (Logout)
-          </button>
-        </div>
-      </aside>
+    // ========================================================================
+    // LIFECYCLE & AUTH
+    // ========================================================================
+    init() {
+      const savedSession = localStorage.getItem('sc_session');
+      if (savedSession) {
+        try {
+          this.session = JSON.parse(savedSession);
+          this.setDefaultTabByRole();
+          this.refreshAllData();
+        } catch (e) {
+          localStorage.removeItem('sc_session');
+        }
+      }
 
-      <!-- MAIN CONTENT AREA -->
-      <div class="flex-1 flex flex-col min-w-0">
+      window.addEventListener('online', () => {
+        this.isOnline = true;
+        this.notify('Koneksi internet kembali online. Mengirim antrean data...', 'success');
+        this.flushOfflineQueue();
+      });
 
-        <!-- TOP HEADER -->
-        <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <span class="md:hidden font-black text-slate-900 text-base">LogiCore</span>
-            <!-- Status Online / Offline -->
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                  :class="isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'">
-              <span class="w-2 h-2 rounded-full" :class="isOnline ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'"></span>
-              <span x-text="isOnline ? 'Online' : 'Offline'"></span>
-            </span>
+      window.addEventListener('offline', () => {
+        this.isOnline = false;
+        this.notify('Mode Offline aktif. Transaksi akan disimpan di perangkat.', 'warning');
+      });
+    },
 
-            <!-- Badge Antrean Offline -->
-            <button x-show="offlineQueue.length > 0" @click="flushOfflineQueue()"
-                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500 text-white shadow-sm">
-              <span x-text="offlineQueue.length + ' Antrean Offline'"></span>
-            </button>
-          </div>
+    saveApiConfig() {
+      localStorage.setItem('sc_api_url', this.apiUrl.trim());
+      localStorage.setItem('sc_api_key', this.apiKey.trim());
+      this.showConfigModal = false;
+      this.notify('Konfigurasi API berhasil disimpan.', 'success');
+    },
 
-          <!-- Indikator Terakhir Sync & Tombol Sync Sekarang (Admin) -->
-          <div class="flex items-center gap-2 ml-auto">
-            <div class="text-right hidden sm:block">
-              <p class="text-[11px] text-slate-400 leading-none">Terakhir Sync Legacy</p>
-              <p class="text-xs font-semibold text-slate-700" x-text="lastSyncTime"></p>
-            </div>
+    async sha256Hex(text) {
+      const msgBuffer = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    },
 
-            <button x-show="canTriggerSync" @click="triggerManualSync()" :disabled="isSyncingLegacy || !isOnline"
-                    class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-              <svg class="w-3.5 h-3.5" :class="isSyncingLegacy ? 'animate-spin' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              <span x-text="isSyncingLegacy ? 'Syncing...' : 'Sync Sekarang'"></span>
-            </button>
+    async handleLogin() {
+      if (!this.apiUrl || this.apiUrl.includes('MASUKKAN_URL')) {
+        this.loginError = 'URL Web App Google Apps Script belum diatur. Klik ikon Pengaturan API di atas.';
+        return;
+      }
+      this.loginLoading = true;
+      this.loginError = '';
 
-            <button @click="refreshAllData()" title="Refresh Data" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600">
-              <svg class="w-4 h-4" :class="isLoading ? 'animate-spin text-sky-600' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </button>
+      try {
+        const passwordHash = await this.sha256Hex(this.loginForm.password);
+        const res = await this.callApi('loginUser', {
+          data: {
+            username: this.loginForm.username.trim(),
+            password_hash: passwordHash
+          }
+        }, false);
 
-            <button @click="logout()" class="md:hidden px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">
-              Keluar
-            </button>
-          </div>
-        </header>
+        this.session = res.data;
+        localStorage.setItem('sc_session', JSON.stringify(this.session));
+        this.loginForm.password = '';
+        this.setDefaultTabByRole();
+        this.notify(`Selamat datang, ${this.session.user.full_name}`, 'success');
+        await this.refreshAllData();
+      } catch (err) {
+        this.loginError = err.message;
+      } finally {
+        this.loginLoading = false;
+      }
+    },
 
-        <!-- Info Sync Bar Khusus Mobile -->
-        <div class="sm:hidden bg-slate-50 border-b border-slate-200 px-4 py-1.5 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Terakhir Sync: <strong class="text-slate-700" x-text="lastSyncTime"></strong></span>
-          <span class="font-semibold text-sky-700" x-text="session.role?.role_name"></span>
-        </div>
+    logout() {
+      this.stopScanner();
+      localStorage.removeItem('sc_session');
+      this.session = null;
+      this.activeTab = 'dashboard';
+    },
 
-        <!-- ================================================================= -->
-        <!-- CONTENT BODY                                                      -->
-        <!-- ================================================================= -->
-        <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+    // ========================================================================
+    // RBAC NAVIGATION MAPPING (6 ROLE BACKEND)
+    // ========================================================================
+    get roleId() {
+      return this.session?.user?.role_id || '';
+    },
 
-          <!-- TAB 1: DASHBOARD RINGKASAN -->
-          <section x-show="activeTab === 'dashboard'" class="space-y-6">
-            <div>
-              <h1 class="text-xl font-bold text-slate-900">Ringkasan Operasional</h1>
-              <p class="text-xs text-slate-500" x-text="'Cakupan Data: ' + summary.scope"></p>
-            </div>
+    get isAdminOrManagement() {
+      return ['ROL-SUPERADMIN', 'ROL-MANAGER', 'ROL-SUPERVISOR', 'ROL-ADMIN'].includes(this.roleId);
+    },
 
-            <!-- KPI Grid -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <p class="text-xs font-medium text-slate-500">Pending Picking (WMS)</p>
-                <p class="text-2xl font-extrabold text-amber-600 mt-1" x-text="summary.wms.pending_pick_lines"></p>
-                <p class="text-[11px] text-slate-400 mt-1" x-text="summary.wms.completed_pick_lines + ' baris selesai'"></p>
-              </div>
-              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <p class="text-xs font-medium text-slate-500">DO Siap Kirim (TMS)</p>
-                <p class="text-2xl font-extrabold text-sky-600 mt-1" x-text="summary.tms.ready_to_ship"></p>
-                <p class="text-[11px] text-slate-400 mt-1" x-text="summary.tms.in_transit + ' dalam perjalanan'"></p>
-              </div>
-              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <p class="text-xs font-medium text-slate-500">Performa OTIF</p>
-                <p class="text-2xl font-extrabold text-emerald-600 mt-1" x-text="summary.tms.otif_pct + '%'"></p>
-                <p class="text-[11px] text-slate-400 mt-1" x-text="summary.tms.delivered + ' DO terkirim'"></p>
-              </div>
-              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <p class="text-xs font-medium text-slate-500">Armada Operasional</p>
-                <p class="text-2xl font-extrabold text-slate-800 mt-1" x-text="summary.fms.operational_vehicles + ' / ' + summary.fms.total_vehicles"></p>
-                <p class="text-[11px] text-rose-500 mt-1" x-text="summary.fms.in_maintenance + ' unit servis'"></p>
-              </div>
-            </div>
+    get canTriggerSync() {
+      return ['ROL-SUPERADMIN', 'ROL-MANAGER', 'ROL-ADMIN'].includes(this.roleId);
+    },
 
-            <!-- Panel Antrean Offline (Jika Ada) -->
-            <div x-show="offlineQueue.length > 0" class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="text-sm font-bold text-amber-900">Antrean Transaksi Offline (<span x-text="offlineQueue.length"></span>)</h3>
-                <button @click="flushOfflineQueue()" :disabled="!isOnline || isFlushingQueue"
-                        class="px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-lg disabled:opacity-50">
-                  Kirim Sekarang
-                </button>
-              </div>
-              <ul class="space-y-1 text-xs text-amber-800">
-                <template x-for="q in offlineQueue" :key="q.queue_id">
-                  <li class="flex justify-between py-1 border-b border-amber-200/60">
-                    <span x-text="q.label"></span>
-                    <span class="text-amber-600" x-text="q.created_at"></span>
-                  </li>
-                </template>
-              </ul>
-            </div>
-          </section>
+    get availableMenus() {
+      const r = this.roleId;
+      const menus = [
+        { id: 'dashboard', label: 'Dashboard', icon: 'home', allow: true },
+        { id: 'wms', label: 'WMS Picking', icon: 'box', allow: ['ROL-SUPERADMIN', 'ROL-MANAGER', 'ROL-SUPERVISOR', 'ROL-ADMIN', 'ROL-WAREHOUSE'].includes(r) },
+        { id: 'tms', label: 'TMS & e-POD', icon: 'truck', allow: ['ROL-SUPERADMIN', 'ROL-MANAGER', 'ROL-SUPERVISOR', 'ROL-ADMIN', 'ROL-OPS-FIELD'].includes(r) },
+        { id: 'fms', label: 'FMS Armada', icon: 'fuel', allow: ['ROL-SUPERADMIN', 'ROL-MANAGER', 'ROL-SUPERVISOR', 'ROL-ADMIN', 'ROL-OPS-FIELD'].includes(r) }
+      ];
+      return menus.filter((m) => m.allow);
+    },
 
-          <!-- TAB 2: WMS (DAFTAR DO & SCAN PICKING) -->
-          <section x-show="activeTab === 'wms'" class="space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h1 class="text-xl font-bold text-slate-900">Outbound Picking (WMS)</h1>
-                <p class="text-xs text-slate-500">Scan barcode SKU atau konfirmasi pengambilan barang per DO</p>
-              </div>
-              <button @click="openScanner()"
-                      class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold rounded-xl shadow flex items-center justify-center gap-2">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-                </svg>
-                <span>Scan Barcode / QR</span>
-              </button>
-            </div>
+    setDefaultTabByRole() {
+      const allowed = this.availableMenus.map((m) => m.id);
+      if (!allowed.includes(this.activeTab)) {
+        this.activeTab = allowed[0] || 'dashboard';
+      }
+    },
 
-            <!-- Filter Bar -->
-            <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-2">
-              <input type="text" x-model="pickSearch" placeholder="Cari No. DO, Kode SKU, atau Rak..."
-                     class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
-              <select x-model="pickStatusFilter" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-                <option value="OPEN">Status: OPEN (Belum Pick)</option>
-                <option value="STAGED">Status: STAGED (Selesai Pick)</option>
-                <option value="ALL">Semua Status</option>
-              </select>
-            </div>
+    // ========================================================================
+    // API CLIENT & OFFLINE QUEUE ENGINE
+    // ========================================================================
+    async callApi(action, extraPayload = {}, requireAuth = true) {
+      const payload = {
+        api_key: this.apiKey,
+        action: action,
+        ...extraPayload
+      };
 
-            <!-- Daftar Item Picking -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <template x-for="item in filteredPickList" :key="item.pick_id">
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700" x-text="'DO: ' + item.do_number"></span>
-                      <h3 class="text-base font-extrabold text-slate-900 mt-1" x-text="item.sku_id"></h3>
-                      <p class="text-xs text-slate-500" x-text="'Rak: ' + (item.source_bin_id || 'Default') + ' • Batch: ' + item.batch_lot_no"></p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-bold"
-                          :class="item.pick_status === 'OPEN' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'"
-                          x-text="item.pick_status"></span>
-                  </div>
+      if (requireAuth && this.session?.user?.user_id) {
+        payload.user_id = this.session.user.user_id;
+      }
 
-                  <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                    <div class="text-xs">
-                      <span class="text-slate-500">Order:</span>
-                      <strong class="text-slate-900 text-sm" x-text="item.qty_ordered"></strong>
-                    </div>
+      // Gunakan text/plain agar terhindar dari CORS preflight OPTIONS pada GAS
+      const response = await fetch(this.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
 
-                    <template x-if="item.pick_status === 'OPEN'">
-                      <div class="flex items-center gap-2">
-                        <input type="number" x-model="pickQuantities[item.pick_id]" min="1" :max="item.qty_ordered"
-                               class="w-20 px-2.5 py-1.5 text-sm font-bold border border-slate-300 rounded-lg text-center" />
-                        <button @click="confirmPickItem(item)"
-                                class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">
-                          Konfirmasi Pick
-                        </button>
-                      </div>
-                    </template>
+      const json = await response.json();
+      if (json.status !== 'success') {
+        throw new Error(json.message || 'Terjadi kesalahan pada server API.');
+      }
+      return json;
+    },
 
-                    <template x-if="item.pick_status !== 'OPEN'">
-                      <span class="text-xs font-semibold text-emerald-700" x-text="'Terambil: ' + item.qty_picked + ' unit'"></span>
-                    </template>
-                  </div>
-                </div>
-              </template>
-            </div>
-          </section>
+    enqueueOfflineTransaction(label, action, extraPayload) {
+      const item = {
+        queue_id: 'Q-' + Date.now(),
+        label: label,
+        action: action,
+        payload: extraPayload,
+        created_at: new Date().toLocaleString('id-ID')
+      };
+      this.offlineQueue.push(item);
+      localStorage.setItem('sc_offline_queue', JSON.stringify(this.offlineQueue));
+      this.notify(`Offline: "${label}" disimpan di antrean perangkat.`, 'warning');
+    },
 
-          <!-- TAB 3: TMS (MANIFEST & UPLOAD BUKTI KIRIM e-POD) -->
-          <section x-show="activeTab === 'tms'" class="space-y-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <h1 class="text-xl font-bold text-slate-900">TMS & Bukti Serah Terima (e-POD)</h1>
-                <p class="text-xs text-slate-500">Pelaporan pengiriman lapangan dengan kompresi foto otomatis</p>
-              </div>
-              <div class="flex rounded-xl bg-slate-200 p-1 text-xs font-bold">
-                <button @click="tmsSubTab = 'pod'" class="px-3 py-1.5 rounded-lg transition"
-                        :class="tmsSubTab === 'pod' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Input e-POD</button>
-                <button @click="tmsSubTab = 'shipments'" class="px-3 py-1.5 rounded-lg transition"
-                        :class="tmsSubTab === 'shipments' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Daftar DO</button>
-              </div>
-            </div>
+    async flushOfflineQueue() {
+      if (this.isFlushingQueue || !this.isOnline || this.offlineQueue.length === 0) return;
+      this.isFlushingQueue = true;
 
-            <!-- FORM SUBMIT e-POD -->
-            <div x-show="tmsSubTab === 'pod'" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm max-w-2xl space-y-4">
-              <h2 class="text-base font-bold text-slate-900 border-b pb-2">Form Elektronik Proof of Delivery</h2>
+      const remaining = [];
+      let sentCount = 0;
 
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Nomor DO / Pengiriman *</label>
-                <select x-model="podForm.shipment_id" @change="onSelectPodShipment()"
-                        class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
-                  <option value="">-- Pilih DO Aktif --</option>
-                  <template x-for="shp in activeShipmentsForPod" :key="shp.shipment_id">
-                    <option :value="shp.shipment_id" x-text="shp.do_number + ' — ' + shp.customer_name"></option>
-                  </template>
-                </select>
-              </div>
+      for (const item of this.offlineQueue) {
+        try {
+          await this.callApi(item.action, item.payload, true);
+          sentCount++;
+        } catch (err) {
+          // Jika masih gagal karena jaringan, pertahankan di antrean
+          remaining.push(item);
+        }
+      }
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Penerima di Toko *</label>
-                  <input type="text" x-model="podForm.receiver_name" placeholder="Contoh: Bpk. Hendra"
-                         class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Jabatan Penerima</label>
-                  <input type="text" x-model="podForm.receiver_role"
-                         class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                </div>
-              </div>
+      this.offlineQueue = remaining;
+      localStorage.setItem('sc_offline_queue', JSON.stringify(this.offlineQueue));
+      this.isFlushingQueue = false;
 
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Status Serah Terima</label>
-                <select x-model="podForm.pod_status" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                  <option value="FULL_DELIVERED">FULL DELIVERED (Diterima Lengkap)</option>
-                  <option value="PARTIAL_REJECT">PARTIAL REJECT (Tolak Sebagian)</option>
-                  <option value="FULL_REJECT">FULL REJECT (Batal / Tutup)</option>
-                </select>
-              </div>
+      if (sentCount > 0) {
+        this.notify(`${sentCount} transaksi offline berhasil disinkronkan ke server!`, 'success');
+        this.refreshAllData();
+      }
+    },
 
-              <div x-show="podForm.pod_status !== 'FULL_DELIVERED'">
-                <label class="block text-xs font-semibold text-rose-700 mb-1">Alasan Tolakan / Retur</label>
-                <input type="text" x-model="podForm.reject_reason" placeholder="Contoh: Toko tutup / barang rusak"
-                       class="w-full px-3 py-2 text-sm border border-rose-300 rounded-xl" />
-              </div>
+    // ========================================================================
+    // LOAD & SYNC DATA
+    // ========================================================================
+    async refreshAllData() {
+      if (!this.session || !this.isOnline) return;
+      this.isLoading = true;
+      try {
+        const tasks = [
+          this.loadDashboardSummary(),
+          this.loadSyncStatus()
+        ];
 
-              <!-- Tangkap GPS -->
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Titik Koordinat GPS Lokasi</label>
-                <div class="flex gap-2">
-                  <input type="text" x-model="podForm.actual_lat_long" readonly placeholder="-6.261493, 107.084512"
-                         class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl" />
-                  <button type="button" @click="captureGpsLocation()" :disabled="gettingGps"
-                          class="px-3.5 py-2 bg-slate-800 text-white text-xs font-bold rounded-xl">
-                    <span x-text="gettingGps ? 'Mencari...' : 'Ambil GPS'"></span>
-                  </button>
-                </div>
-              </div>
+        if (this.availableMenus.some((m) => m.id === 'wms')) tasks.push(this.loadWmsPicking());
+        if (this.availableMenus.some((m) => m.id === 'tms')) tasks.push(this.loadTmsData());
+        if (this.availableMenus.some((m) => m.id === 'fms')) tasks.push(this.loadFmsData());
 
-              <!-- Upload Foto + Kompresi Canvas -->
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Foto Bukti Serah Terima (Otomatis Kompres)</label>
-                <input type="file" accept="image/*" capture="environment" @change="handlePodPhotoUpload($event)"
-                       class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sky-50 file:text-sky-700" />
-                <template x-if="podForm.photo_base64">
-                  <img :src="podForm.photo_base64" class="mt-3 max-h-48 rounded-xl border border-slate-200 object-cover" />
-                </template>
-              </div>
+        await Promise.all(tasks);
+      } catch (err) {
+        console.warn('Sebagian data gagal dimuat:', err.message);
+      } finally {
+        this.isLoading = false;
+      }
+    },
 
-              <button @click="submitPodForm()" :disabled="isLoading"
-                      class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow">
-                Kirim Bukti Pengiriman (e-POD)
-              </button>
-            </div>
+    async loadDashboardSummary() {
+      const res = await this.callApi('getDashboardSummary');
+      if (res.data) this.summary = res.data;
+    },
 
-            <!-- DAFTAR SHIPMENTS / DO -->
-            <div x-show="tmsSubTab === 'shipments'" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <template x-for="shp in shipments" :key="shp.shipment_id">
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                  <div class="flex justify-between items-start">
-                    <div>
-                      <span class="text-xs font-bold text-sky-700" x-text="shp.do_number"></span>
-                      <h3 class="font-bold text-slate-900 text-sm mt-0.5" x-text="shp.customer_name"></h3>
-                      <p class="text-xs text-slate-500 mt-1" x-text="shp.delivery_address"></p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold"
-                          :class="{
-                            'bg-amber-100 text-amber-800': shp.shipment_status === 'READY_TO_SHIP',
-                            'bg-sky-100 text-sky-800': shp.shipment_status === 'IN_TRANSIT' || shp.shipment_status === 'ASSIGNED',
-                            'bg-emerald-100 text-emerald-800': shp.shipment_status === 'DELIVERED',
-                            'bg-rose-100 text-rose-800': shp.shipment_status === 'FAILED_RETURN'
-                          }"
-                          x-text="shp.shipment_status"></span>
-                  </div>
-                </div>
-              </template>
-            </div>
-          </section>
+    async loadSyncStatus() {
+      const res = await this.callApi('READ', { table: 'Sync_Logs' });
+      if (Array.isArray(res.data) && res.data.length > 0) {
+        const latest = res.data[res.data.length - 1];
+        const formatted = this.formatDateTime(latest.sync_timestamp);
+        this.lastSyncTime = formatted;
+        localStorage.setItem('sc_last_sync', formatted);
+      }
+    },
 
-          <!-- TAB 4: FMS (LOG BBM & STATUS ARMADA) -->
-          <section x-show="activeTab === 'fms'" class="space-y-6">
-            <div>
-              <h1 class="text-xl font-bold text-slate-900">Fleet Management (FMS)</h1>
-              <p class="text-xs text-slate-500">Monitoring status unit armada dan pencatatan struk BBM</p>
-            </div>
+    async triggerManualSync() {
+      if (!this.isOnline) {
+        this.notify('Tidak dapat melakukan sync saat offline.', 'error');
+        return;
+      }
+      this.isSyncingLegacy = true;
+      try {
+        await this.callApi('syncLegacyData');
+        const nowStr = this.formatDateTime(new Date().toISOString());
+        this.lastSyncTime = nowStr;
+        localStorage.setItem('sc_last_sync', nowStr);
+        this.notify('Sinkronisasi data lama selesai!', 'success');
+        await this.refreshAllData();
+      } catch (err) {
+        this.notify('Gagal Sync: ' + err.message, 'error');
+      } finally {
+        this.isSyncingLegacy = false;
+      }
+    },
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <!-- Form Input BBM -->
-              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                <h2 class="text-base font-bold text-slate-900 border-b pb-2">Catat Pengisian BBM</h2>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Armada *</label>
-                  <select x-model="fuelForm.vehicle_id" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                    <option value="">-- Pilih No. Polisi --</option>
-                    <template x-for="v in vehicles" :key="v.vehicle_id">
-                      <option :value="v.vehicle_id" x-text="v.plate_number + ' (' + v.vehicle_type + ')'"></option>
-                    </template>
-                  </select>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Odometer (KM) *</label>
-                    <input type="number" x-model="fuelForm.odometer_km" placeholder="45210"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis BBM</label>
-                    <select x-model="fuelForm.fuel_type" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                      <option value="BIOSOLAR">Biosolar</option>
-                      <option value="DEXLITE">Dexlite</option>
-                      <option value="PERTALITE">Pertalite</option>
-                      <option value="PERTAMAX">Pertamax</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Liter *</label>
-                    <input type="number" step="0.1" x-model="fuelForm.liters" placeholder="25.5"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Total Biaya (Rp)</label>
-                    <input type="number" x-model="fuelForm.total_cost_idr" placeholder="175000"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Foto Struk SPBU</label>
-                  <input type="file" accept="image/*" capture="environment" @change="handleFuelPhotoUpload($event)"
-                         class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold" />
-                </div>
-                <button @click="submitFuelLog()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl">
-                  Simpan Log BBM
-                </button>
-              </div>
+    // ========================================================================
+    // MODUL WMS: OUTBOUND PICKING & BARCODE SCANNER
+    // ========================================================================
+    async loadWmsPicking() {
+      const res = await this.callApi('READ', { table: 'Outbound_Picking' });
+      this.pickList = res.data || [];
+      this.pickList.forEach((p) => {
+        if (this.pickQuantities[p.pick_id] === undefined) {
+          this.pickQuantities[p.pick_id] = p.qty_ordered;
+        }
+      });
+    },
 
-              <!-- Daftar Status Armada -->
-              <div class="lg:col-span-2 space-y-3">
-                <h2 class="text-sm font-bold text-slate-700 uppercase">Status Unit Armada (<span x-text="vehicles.length"></span>)</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <template x-for="v in vehicles" :key="v.vehicle_id">
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex justify-between items-center">
-                      <div>
-                        <h3 class="font-extrabold text-slate-900 text-base" x-text="v.plate_number"></h3>
-                        <p class="text-xs text-slate-500" x-text="v.brand_model + ' • ' + v.vehicle_type"></p>
-                        <p class="text-[11px] text-slate-400 mt-1" x-text="'Odometer: ' + v.current_odometer_km + ' km'"></p>
-                      </div>
-                      <span class="px-2.5 py-1 rounded-full text-xs font-bold"
-                            :class="{
-                              'bg-emerald-100 text-emerald-800': v.operational_status === 'AVAILABLE',
-                              'bg-sky-100 text-sky-800': v.operational_status === 'ON_TRIP',
-                              'bg-rose-100 text-rose-800': v.operational_status === 'IN_MAINTENANCE'
-                            }"
-                            x-text="v.operational_status"></span>
-                    </div>
-                  </template>
-                </div>
-              </div>
-            </div>
-          </section>
+    get filteredPickList() {
+      return this.pickList.filter((item) => {
+        const matchStatus = this.pickStatusFilter === 'ALL' || item.pick_status === this.pickStatusFilter;
+        const q = this.pickSearch.toLowerCase();
+        const matchQuery =
+          !q ||
+          String(item.do_number).toLowerCase().includes(q) ||
+          String(item.sku_id).toLowerCase().includes(q) ||
+          String(item.source_bin_id).toLowerCase().includes(q);
+        return matchStatus && matchQuery;
+      });
+    },
 
-        </main>
-      </div>
+    async confirmPickItem(item) {
+      const qtyPicked = Number(this.pickQuantities[item.pick_id] || item.qty_ordered);
+      const reqPayload = {
+        data: {
+          pick_id: item.pick_id,
+          qty_picked: qtyPicked
+        }
+      };
 
-      <!-- =================================================================== -->
-      <!-- MOBILE BOTTOM NAVIGATION BAR                                        -->
-      <!-- =================================================================== -->
-      <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex justify-around py-2 px-1 shadow-lg">
-        <template x-for="menu in availableMenus" :key="menu.id">
-          <button @click="activeTab = menu.id"
-                  class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[11px] font-bold transition"
-                  :class="activeTab === menu.id ? 'text-sky-600 bg-sky-50' : 'text-slate-500'">
-            <span x-text="menu.label"></span>
-          </button>
-        </template>
-      </nav>
+      // Optimistic UI update
+      item.pick_status = 'STAGED';
+      item.qty_picked = qtyPicked;
 
-    </div>
-  </template>
+      if (!this.isOnline) {
+        this.enqueueOfflineTransaction(`Pick SKU ${item.sku_id} (DO ${item.do_number})`, 'submitPickingWMS', reqPayload);
+        return;
+      }
 
-  <!-- ===================================================================== -->
-  <!-- MODAL BARCODE SCANNER (html5-qrcode)                                  -->
-  <!-- ===================================================================== -->
-  <div x-show="scannerOpen" x-cloak class="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
-      <div class="p-4 bg-slate-900 text-white flex items-center justify-between">
-        <h3 class="font-bold text-sm">Scan Barcode / QR Produk</h3>
-        <button @click="stopScanner()" class="text-xs px-2.5 py-1 bg-slate-700 rounded-lg">Tutup</button>
-      </div>
-      <div class="p-4">
-        <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-black"></div>
-        <p class="text-xs text-center text-slate-500 mt-3">Arahkan kamera ke barcode kemasan atau QR SKU</p>
-      </div>
-    </div>
-  </div>
+      try {
+        await this.callApi('submitPickingWMS', reqPayload);
+        this.notify(`SKU ${item.sku_id} berhasil dikonfirmasi (${qtyPicked} unit).`, 'success');
+        this.loadDashboardSummary();
+      } catch (err) {
+        if (!navigator.onLine) {
+          this.enqueueOfflineTransaction(`Pick SKU ${item.sku_id} (DO ${item.do_number})`, 'submitPickingWMS', reqPayload);
+        } else {
+          this.notify('Gagal konfirmasi pick: ' + err.message, 'error');
+          this.loadWmsPicking();
+        }
+      }
+    },
 
-</body>
-</html>
+    openScanner() {
+      this.scannerOpen = true;
+      this.lastScannedCode = '';
+      this.$nextTick(() => {
+        if (typeof Html5Qrcode === 'undefined') {
+          this.notify('Library scanner belum termuat.', 'error');
+          return;
+        }
+        this.html5QrInstance = new Html5Qrcode('qr-reader');
+        this.html5QrInstance
+          .start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 240, height: 160 } },
+            (decodedText) => {
+              this.handleBarcodeScanned(decodedText);
+            },
+            () => {}
+          )
+          .catch((err) => {
+            this.notify('Kamera tidak dapat diakses: ' + err, 'error');
+          });
+      });
+    },
+
+    handleBarcodeScanned(code) {
+      const cleanCode = String(code).trim();
+      this.lastScannedCode = cleanCode;
+      this.pickSearch = cleanCode;
+
+      // Cari item OPEN yang cocok dengan barcode / SKU
+      const matched = this.pickList.find(
+        (p) => p.pick_status === 'OPEN' && String(p.sku_id).toLowerCase() === cleanCode.toLowerCase()
+      );
+      if (matched) {
+        this.notify(`SKU Ditemukan: ${matched.sku_id} (DO ${matched.do_number})`, 'success');
+        this.stopScanner();
+      }
+    },
+
+    stopScanner() {
+      if (this.html5QrInstance) {
+        this.html5QrInstance.stop().then(() => {
+          this.html5QrInstance.clear();
+          this.html5QrInstance = null;
+        }).catch(() => {});
+      }
+      this.scannerOpen = false;
+    },
+
+    // ========================================================================
+    // MODUL TMS: MANIFESTS & SUBMIT e-POD (KOMPRESI FOTO CANVAS)
+    // ========================================================================
+    async loadTmsData() {
+      const [shpRes, mnfRes] = await Promise.all([
+        this.callApi('READ', { table: 'Shipments' }),
+        this.callApi('READ', { table: 'Manifests' })
+      ]);
+      this.shipments = shpRes.data || [];
+      this.manifests = mnfRes.data || [];
+    },
+
+    get activeShipmentsForPod() {
+      return this.shipments.filter((s) => ['READY_TO_SHIP', 'ASSIGNED', 'IN_TRANSIT'].includes(s.shipment_status));
+    },
+
+    onSelectPodShipment() {
+      const shp = this.shipments.find((s) => s.shipment_id === this.podForm.shipment_id);
+      if (shp && shp.manifest_id) {
+        this.podForm.manifest_id = shp.manifest_id;
+        const mnf = this.manifests.find((m) => m.manifest_id === shp.manifest_id);
+        if (mnf) {
+          this.podForm.driver_id = mnf.driver_id || '';
+          this.podForm.vehicle_id = mnf.vehicle_id || '';
+        }
+      }
+    },
+
+    captureGpsLocation() {
+      if (!navigator.geolocation) {
+        this.notify('Perangkat tidak mendukung GPS.', 'error');
+        return;
+      }
+      this.gettingGps = true;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          this.podForm.actual_lat_long = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+          this.gettingGps = false;
+          this.notify('Koordinat GPS berhasil dikunci.', 'success');
+        },
+        (err) => {
+          this.gettingGps = false;
+          this.notify('Gagal mengambil lokasi GPS: ' + err.message, 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    },
+
+    async handlePodPhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        this.podForm.photo_base64 = await this.compressImageToBase64(file, 800, 0.65);
+        this.notify('Foto POD berhasil dikompresi.', 'success');
+      } catch (err) {
+        this.notify('Gagal memproses foto: ' + err.message, 'error');
+      }
+    },
+
+    /**
+     * Kompresi gambar otomatis via HTML5 Canvas (mengubah foto kamera 5MB -> ~100KB)
+     */
+    compressImageToBase64(file, maxWidth = 800, quality = 0.65) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            // Watermark waktu kecil di pojok bawah foto bukti
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+            ctx.fillRect(0, height - 28, width, 28);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '12px sans-serif';
+            ctx.fillText(`LogiCore e-POD | ${new Date().toLocaleString('id-ID')}`, 10, height - 10);
+
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    },
+
+    async submitPodForm() {
+      if (!this.podForm.shipment_id || !this.podForm.receiver_name) {
+        this.notify('Pilih Nomor DO dan isi Nama Penerima terlebih dahulu.', 'error');
+        return;
+      }
+
+      const reqPayload = {
+        data: { ...this.podForm }
+      };
+
+      // Update status lokal langsung
+      const targetShp = this.shipments.find((s) => s.shipment_id === this.podForm.shipment_id);
+      if (targetShp) {
+        targetShp.shipment_status = this.podForm.pod_status === 'FULL_REJECT' ? 'FAILED_RETURN' : 'DELIVERED';
+      }
+
+      const resetForm = () => {
+        this.podForm.shipment_id = '';
+        this.podForm.receiver_name = '';
+        this.podForm.reject_reason = '';
+        this.podForm.photo_base64 = '';
+      };
+
+      if (!this.isOnline) {
+        this.enqueueOfflineTransaction(`e-POD Shipment ${reqPayload.data.shipment_id}`, 'submitDeliveryPOD', reqPayload);
+        resetForm();
+        return;
+      }
+
+      this.isLoading = true;
+      try {
+        await this.callApi('submitDeliveryPOD', reqPayload);
+        this.notify('Bukti serah terima (e-POD) berhasil terkirim!', 'success');
+        resetForm();
+        await this.loadDashboardSummary();
+      } catch (err) {
+        if (!navigator.onLine) {
+          this.enqueueOfflineTransaction(`e-POD Shipment ${reqPayload.data.shipment_id}`, 'submitDeliveryPOD', reqPayload);
+          resetForm();
+        } else {
+          this.notify('Gagal kirim e-POD: ' + err.message, 'error');
+        }
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    // ========================================================================
+    // MODUL FMS: ARMADA & LOG BBM
+    // ========================================================================
+    async loadFmsData() {
+      const [vhcRes, fuelRes] = await Promise.all([
+        this.callApi('READ', { table: 'Vehicles' }),
+        this.callApi('READ', { table: 'Fuel_Logs' })
+      ]);
+      this.vehicles = vhcRes.data || [];
+      this.fuelLogs = (fuelRes.data || []).slice().reverse();
+    },
+
+    async handleFuelPhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      this.fuelForm.receipt_photo_base64 = await this.compressImageToBase64(file, 700, 0.65);
+    },
+
+    async submitFuelLog() {
+      if (!this.fuelForm.vehicle_id || !this.fuelForm.odometer_km || !this.fuelForm.liters) {
+        this.notify('Lengkapi Armada, Odometer KM, dan Liter BBM.', 'error');
+        return;
+      }
+
+      const reqPayload = {
+        table: 'Fuel_Logs',
+        data: {
+          vehicle_id: this.fuelForm.vehicle_id,
+          driver_id: this.session.user.user_id,
+          manifest_id: '',
+          fill_timestamp: new Date().toISOString(),
+          odometer_km: Number(this.fuelForm.odometer_km),
+          fuel_type: this.fuelForm.fuel_type,
+          liters: Number(this.fuelForm.liters),
+          total_cost_idr: Number(this.fuelForm.total_cost_idr) || 0,
+          receipt_photo_url: this.fuelForm.receipt_photo_base64 ? '[BASE64_CAPTURED]' : '',
+          km_per_liter_calc: 0
+        }
+      };
+
+      const resetFuel = () => {
+        this.fuelForm.odometer_km = '';
+        this.fuelForm.liters = '';
+        this.fuelForm.total_cost_idr = '';
+        this.fuelForm.receipt_photo_base64 = '';
+      };
+
+      if (!this.isOnline) {
+        this.enqueueOfflineTransaction(`Log BBM ${reqPayload.data.vehicle_id}`, 'CREATE', reqPayload);
+        resetFuel();
+        return;
+      }
+
+      this.isLoading = true;
+      try {
+        await this.callApi('CREATE', reqPayload);
+        this.notify('Log pengisian BBM berhasil dicatat.', 'success');
+        resetFuel();
+        await this.loadFmsData();
+      } catch (err) {
+        if (!navigator.onLine) {
+          this.enqueueOfflineTransaction(`Log BBM ${reqPayload.data.vehicle_id}`, 'CREATE', reqPayload);
+          resetFuel();
+        } else {
+          this.notify('Gagal simpan Log BBM: ' + err.message, 'error');
+        }
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    // ========================================================================
+    // HELPERS
+    // ========================================================================
+    formatDateTime(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    },
+
+    notify(message, type = 'success') {
+      this.toast = { show: true, type, message };
+      setTimeout(() => {
+        this.toast.show = false;
+      }, 4000);
+    }
+  };
+}
