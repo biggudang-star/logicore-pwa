@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOGI-CORE ENTERPRISE PWA v3.0 — FRONTEND APPLICATION ENGINE
+ * LOGI-CORE ENTERPRISE PWA v3.1 — FRONTEND APPLICATION ENGINE
  * ============================================================================
  */
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwrmlXpp_YsgjjNWSz5CIqBKTJmecfsZRK8ng9hLVJ3hDVab1fxJNzqgbL77YkEsjcqDA/exec';
@@ -17,9 +17,8 @@ if ('serviceWorker' in navigator) {
 function supplyChainApp() {
   return {
     // --- Konfigurasi & Sesi ---
-    apiUrl: localStorage.getItem('sc_api_url') || DEFAULT_API_URL,
-    apiKey: localStorage.getItem('sc_api_key') || DEFAULT_API_KEY,
-    showConfigModal: false,
+    apiUrl: DEFAULT_API_URL,
+    apiKey: DEFAULT_API_KEY,
     session: null,
     loginForm: { username: '', password: '' },
     loginLoading: false,
@@ -37,7 +36,7 @@ function supplyChainApp() {
     // --- Navigasi & Dokumen Cetak ---
     activeTab: 'dashboard',
     printDoc: {
-      type: '', // 'manifest' | 'picking'
+      type: '',
       docNumber: '',
       title: '',
       subtitle: '',
@@ -63,7 +62,7 @@ function supplyChainApp() {
     users: [],
 
     // --- Modul WMS ---
-    wmsSubTab: 'picking', // 'picking' | 'stock' | 'inbound'
+    wmsSubTab: 'picking',
     pickList: [],
     pickSearch: '',
     pickStatusFilter: 'OPEN',
@@ -83,7 +82,7 @@ function supplyChainApp() {
     adjustStockQty: 0,
 
     // --- Modul TMS & e-POD ---
-    tmsSubTab: 'manifest', // 'manifest' | 'pod' | 'shipments'
+    tmsSubTab: 'manifest',
     shipments: [],
     shipmentSearch: '',
     shipmentStatusFilter: 'ALL',
@@ -115,7 +114,7 @@ function supplyChainApp() {
     sigHasStroke: false,
 
     // --- Modul FMS ---
-    fmsSubTab: 'fleet', // 'fleet' | 'fuel' | 'maint'
+    fmsSubTab: 'fleet',
     vehicles: [],
     drivers: [],
     fuelLogs: [],
@@ -161,7 +160,7 @@ function supplyChainApp() {
     },
 
     // --- Modul Admin & Master ---
-    masterSubTab: 'users', // 'users' | 'bins' | 'routes' | 'warehouses'
+    masterSubTab: 'users',
     userForm: {
       username: '',
       full_name: '',
@@ -205,6 +204,9 @@ function supplyChainApp() {
     // LIFECYCLE & AUTH
     // ========================================================================
     init() {
+      localStorage.removeItem('sc_api_url');
+      localStorage.removeItem('sc_api_key');
+
       const savedSession = localStorage.getItem('sc_session');
       if (savedSession) {
         try {
@@ -228,13 +230,6 @@ function supplyChainApp() {
       });
     },
 
-    saveApiConfig() {
-      localStorage.setItem('sc_api_url', this.apiUrl.trim());
-      localStorage.setItem('sc_api_key', this.apiKey.trim());
-      this.showConfigModal = false;
-      this.notify('Konfigurasi API disimpan.', 'success');
-    },
-
     async sha256Hex(text) {
       const msgBuffer = new TextEncoder().encode(text);
       const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
@@ -244,10 +239,6 @@ function supplyChainApp() {
     },
 
     async handleLogin() {
-      if (!this.apiUrl || this.apiUrl.includes('MASUKKAN_URL')) {
-        this.loginError = 'URL Web App Google Apps Script belum diatur.';
-        return;
-      }
       this.loginLoading = true;
       this.loginError = '';
 
@@ -337,11 +328,19 @@ function supplyChainApp() {
 
       const response = await fetch(this.apiUrl, {
         method: 'POST',
+        redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
 
-      const json = await response.json();
+      const rawText = await response.text();
+      let json;
+      try {
+        json = JSON.parse(rawText);
+      } catch (e) {
+        throw new Error('Server Apps Script mengembalikan halaman non-JSON. Pastikan deployment disetel ke "Anyone" dan "New version".');
+      }
+
       if (json.status !== 'success') {
         throw new Error(json.message || 'Terjadi kesalahan pada server API.');
       }
@@ -461,7 +460,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 2: WMS (OUTBOUND PICKING, STOK RAK, INBOUND, & CETAK PICKING LIST)
+    // MODUL 2: WMS
     // ========================================================================
     async loadWmsData() {
       const [pckRes, stkRes] = await Promise.all([
@@ -703,7 +702,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 3: TMS (MANIFEST, TUTUP TRIP, CETAK SURAT JALAN, & e-POD)
+    // MODUL 3: TMS
     // ========================================================================
     async loadTmsData() {
       const [shpRes, mnfRes, rteRes] = await Promise.all([
@@ -1059,7 +1058,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 4: FMS (ARMADA, DRIVER, LOG BBM + KM/L, & MAINTENANCE)
+    // MODUL 4: FMS
     // ========================================================================
     async loadFmsData() {
       const [vhcRes, drvRes, fuelRes, mntRes] = await Promise.all([
@@ -1278,7 +1277,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 5: ADMIN & MASTER (USER, BIN LOCATIONS, ROUTES, WAREHOUSES)
+    // MODUL 5: ADMIN & MASTER
     // ========================================================================
     async loadUsersData() {
       const res = await this.callApi('READ', { table: 'Users' });
