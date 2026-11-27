@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * LOGI-CORE ENTERPRISE PWA v2.0 — FRONTEND APPLICATION ENGINE
+ * LOGI-CORE ENTERPRISE PWA v3.0 — FRONTEND APPLICATION ENGINE
  * ============================================================================
  */
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwrmlXpp_YsgjjNWSz5CIqBKTJmecfsZRK8ng9hLVJ3hDVab1fxJNzqgbL77YkEsjcqDA/exec';
@@ -34,8 +34,18 @@ function supplyChainApp() {
     isFlushingQueue: false,
     toast: { show: false, type: 'success', message: '' },
 
-    // --- Navigasi ---
+    // --- Navigasi & Dokumen Cetak ---
     activeTab: 'dashboard',
+    printDoc: {
+      type: '', // 'manifest' | 'picking'
+      docNumber: '',
+      title: '',
+      subtitle: '',
+      meta: [],
+      items: [],
+      printedAt: '',
+      printedBy: ''
+    },
 
     // --- Data Ringkasan Dashboard ---
     summary: {
@@ -75,6 +85,8 @@ function supplyChainApp() {
     // --- Modul TMS & e-POD ---
     tmsSubTab: 'manifest', // 'manifest' | 'pod' | 'shipments'
     shipments: [],
+    shipmentSearch: '',
+    shipmentStatusFilter: 'ALL',
     manifests: [],
     routes: [],
     selectedDoIds: [],
@@ -149,7 +161,7 @@ function supplyChainApp() {
     },
 
     // --- Modul Admin & Master ---
-    masterSubTab: 'users', // 'users' | 'bins'
+    masterSubTab: 'users', // 'users' | 'bins' | 'routes' | 'warehouses'
     userForm: {
       username: '',
       full_name: '',
@@ -165,6 +177,23 @@ function supplyChainApp() {
       zone_type: 'AMBIENT',
       rack_code: '',
       max_capacity_cbm: 10,
+      status: 'ACTIVE'
+    },
+    routeForm: {
+      route_id: '',
+      route_name: '',
+      warehouse_id: 'WH-CBT-01',
+      estimated_distance_km: 25,
+      estimated_duration_min: 60,
+      toll_allowance_idr: 0
+    },
+    warehouseForm: {
+      warehouse_id: '',
+      warehouse_name: '',
+      city: '',
+      address: '',
+      lat_long: '',
+      geofence_radius_m: 150,
       status: 'ACTIVE'
     },
 
@@ -432,7 +461,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 2: WMS (OUTBOUND PICKING, INVENTORY STOCK, INBOUND RECEIVING)
+    // MODUL 2: WMS (OUTBOUND PICKING, STOK RAK, INBOUND, & CETAK PICKING LIST)
     // ========================================================================
     async loadWmsData() {
       const [pckRes, stkRes] = await Promise.all([
@@ -474,6 +503,37 @@ function supplyChainApp() {
     getSkuName(skuId) {
       const found = this.skus.find((s) => String(s.sku_id) === String(skuId));
       return found ? found.sku_name : '';
+    },
+
+    printPickingList() {
+      const rows = this.filteredPickList;
+      if (rows.length === 0) {
+        this.notify('Tidak ada daftar picking untuk dicetak.', 'warning');
+        return;
+      }
+      this.printDoc = {
+        type: 'picking',
+        docNumber: 'PCK-' + new Date().toISOString().slice(0, 10).replace(/-/g, ''),
+        title: 'WAREHOUSE PICKING LIST (DAFTAR PENGAMBILAN BARANG)',
+        subtitle: 'Dokumen Kerja Tim Gudang — Metode FEFO / FIFO',
+        meta: [
+          { label: 'Cabang / Hub', value: this.summary.scope },
+          { label: 'Filter Status', value: this.pickStatusFilter },
+          { label: 'Total Baris Item', value: rows.length + ' Baris SKU' },
+          { label: 'Tanggal Cetak', value: new Date().toLocaleString('id-ID') }
+        ],
+        items: rows.map((r, idx) => ({
+          no: idx + 1,
+          col1: r.do_number,
+          col2: r.sku_id + (this.getSkuName(r.sku_id) ? ' — ' + this.getSkuName(r.sku_id) : ''),
+          col3: r.source_bin_id || 'DEFAULT',
+          col4: r.batch_lot_no || '-',
+          col5: r.qty_ordered + ' Unit'
+        })),
+        printedAt: new Date().toLocaleString('id-ID'),
+        printedBy: this.session?.user?.full_name || 'Admin'
+      };
+      this.$nextTick(() => window.print());
     },
 
     async confirmPickItem(item) {
@@ -518,7 +578,6 @@ function supplyChainApp() {
 
       this.isLoading = true;
       try {
-        // 1. Catat ke Inbound_Receiving
         await this.callApi('CREATE', {
           table: 'Inbound_Receiving',
           data: {
@@ -537,7 +596,6 @@ function supplyChainApp() {
           }
         });
 
-        // 2. Tambah / Update Saldo di Inventory_Stock
         const existing = this.stocks.find(
           (s) => s.warehouse_id === whId && s.bin_id === binId && s.sku_id === f.sku_id && s.batch_lot_no === (f.batch_lot_no.trim() || 'GENERAL')
         );
@@ -645,7 +703,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 3: TMS (BUAT MANIFEST, DAFTAR DO, & e-POD SIGNATURE + FOTO + GPS)
+    // MODUL 3: TMS (MANIFEST, TUTUP TRIP, CETAK SURAT JALAN, & e-POD)
     // ========================================================================
     async loadTmsData() {
       const [shpRes, mnfRes, rteRes] = await Promise.all([
@@ -664,6 +722,18 @@ function supplyChainApp() {
 
     get activeShipmentsForPod() {
       return this.shipments.filter((s) => ['READY_TO_SHIP', 'ASSIGNED', 'IN_TRANSIT'].includes(s.shipment_status));
+    },
+
+    get filteredShipments() {
+      return this.shipments.filter((s) => {
+        const matchStatus = this.shipmentStatusFilter === 'ALL' || s.shipment_status === this.shipmentStatusFilter;
+        const q = this.shipmentSearch.toLowerCase();
+        const matchQ = !q ||
+          String(s.do_number).toLowerCase().includes(q) ||
+          String(s.customer_name).toLowerCase().includes(q) ||
+          String(s.manifest_id || '').toLowerCase().includes(q);
+        return matchStatus && matchQ;
+      });
     },
 
     toggleSelectDo(shipmentId) {
@@ -698,7 +768,6 @@ function supplyChainApp() {
 
       this.isLoading = true;
       try {
-        // 1. Buat Header Manifest
         await this.callApi('CREATE', {
           table: 'Manifests',
           data: {
@@ -717,7 +786,6 @@ function supplyChainApp() {
           }
         });
 
-        // 2. Update masing-masing DO terpilih menjadi ASSIGNED + urutan drop
         for (let i = 0; i < this.selectedDoIds.length; i++) {
           await this.callApi('UPDATE', {
             table: 'Shipments',
@@ -730,7 +798,6 @@ function supplyChainApp() {
           });
         }
 
-        // 3. Ubah status kendaraan menjadi ON_TRIP
         await this.callApi('UPDATE', {
           table: 'Vehicles',
           id: this.manifestForm.vehicle_id,
@@ -745,6 +812,71 @@ function supplyChainApp() {
       } finally {
         this.isLoading = false;
       }
+    },
+
+    async completeDeliveryManifest(manifest) {
+      this.isLoading = true;
+      try {
+        await this.callApi('UPDATE', {
+          table: 'Manifests',
+          id: manifest.manifest_id,
+          data: {
+            manifest_status: 'COMPLETED',
+            completed_at: new Date().toISOString()
+          }
+        });
+
+        if (manifest.vehicle_id) {
+          await this.callApi('UPDATE', {
+            table: 'Vehicles',
+            id: manifest.vehicle_id,
+            data: { operational_status: 'AVAILABLE' }
+          });
+        }
+
+        manifest.manifest_status = 'COMPLETED';
+        this.notify(`Trip ${manifest.manifest_id} selesai! Armada kembali AVAILABLE.`, 'success');
+        await Promise.all([this.loadFmsData(), this.loadDashboardSummary()]);
+      } catch (err) {
+        this.notify('Gagal menutup manifest: ' + err.message, 'error');
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    printManifest(manifest) {
+      const assignedDos = this.shipments
+        .filter((s) => s.manifest_id === manifest.manifest_id)
+        .sort((a, b) => (Number(a.drop_sequence) || 0) - (Number(b.drop_sequence) || 0));
+
+      const drvObj = this.drivers.find((d) => d.driver_id === manifest.driver_id);
+      const drvLabel = drvObj ? this.getDriverName(drvObj) : manifest.driver_id;
+
+      this.printDoc = {
+        type: 'manifest',
+        docNumber: manifest.manifest_id,
+        title: 'SURAT JALAN PENGIRIMAN (DELIVERY MANIFEST)',
+        subtitle: 'Dokumen Resmi Serah Terima Muatan & Distribusi',
+        meta: [
+          { label: 'No. Manifest', value: manifest.manifest_id },
+          { label: 'Tanggal Trip', value: manifest.trip_date },
+          { label: 'Armada / No. Pol', value: this.getPlateNumber(manifest.vehicle_id) },
+          { label: 'Driver Bertugas', value: drvLabel },
+          { label: 'Rute / Gudang Asal', value: (manifest.route_id || '-') + ' (' + manifest.warehouse_id + ')' },
+          { label: 'Status Trip', value: manifest.manifest_status }
+        ],
+        items: assignedDos.map((s, idx) => ({
+          no: s.drop_sequence || idx + 1,
+          col1: s.do_number,
+          col2: s.customer_name,
+          col3: s.delivery_address || '-',
+          col4: (s.total_koli || '-') + ' Koli',
+          col5: s.shipment_status
+        })),
+        printedAt: new Date().toLocaleString('id-ID'),
+        printedBy: this.session?.user?.full_name || 'Dispatcher'
+      };
+      this.$nextTick(() => window.print());
     },
 
     onSelectPodShipment() {
@@ -790,7 +922,6 @@ function supplyChainApp() {
       }
     },
 
-    // --- Interactive HTML5 Canvas Signature Pad ---
     initSignaturePad() {
       const canvas = document.getElementById('pod-signature-canvas');
       if (!canvas) return;
@@ -811,10 +942,7 @@ function supplyChainApp() {
       const rect = canvas.getBoundingClientRect();
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return {
-        x: clientX - rect.left,
-        y: clientY - rect.top
-      };
+      return { x: clientX - rect.left, y: clientY - rect.top };
     },
 
     startSignature(e) {
@@ -931,7 +1059,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 4: FMS (ARMADA, DRIVER, LOG BBM, & MAINTENANCE)
+    // MODUL 4: FMS (ARMADA, DRIVER, LOG BBM + KM/L, & MAINTENANCE)
     // ========================================================================
     async loadFmsData() {
       const [vhcRes, drvRes, fuelRes, mntRes] = await Promise.all([
@@ -949,6 +1077,16 @@ function supplyChainApp() {
     getDriverName(driver) {
       const u = this.users.find((x) => x.user_id === driver.user_id);
       return u ? `${u.full_name} (${driver.driver_id})` : `${driver.driver_id} (${driver.user_id})`;
+    },
+
+    getExpiryStatus(dateStr) {
+      if (!dateStr) return { label: '-', urgent: false };
+      const target = new Date(dateStr);
+      if (isNaN(target.getTime())) return { label: dateStr, urgent: false };
+      const diffDays = Math.ceil((target - new Date()) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return { label: `${dateStr} (EXPIRED)`, urgent: true };
+      if (diffDays <= 30) return { label: `${dateStr} (${diffDays} hari lagi)`, urgent: true };
+      return { label: dateStr, urgent: false };
     },
 
     async submitNewVehicle() {
@@ -1045,6 +1183,14 @@ function supplyChainApp() {
         return;
       }
 
+      const newOdo = Number(this.fuelForm.odometer_km);
+      const liters = Number(this.fuelForm.liters);
+      const vhc = this.vehicles.find((v) => v.vehicle_id === this.fuelForm.vehicle_id);
+      const prevOdo = vhc ? Number(vhc.current_odometer_km || 0) : 0;
+      const kmPerLiter = (prevOdo > 0 && newOdo > prevOdo && liters > 0)
+        ? Number(((newOdo - prevOdo) / liters).toFixed(2))
+        : 0;
+
       const reqPayload = {
         table: 'Fuel_Logs',
         data: {
@@ -1052,12 +1198,12 @@ function supplyChainApp() {
           driver_id: this.session.user.user_id,
           manifest_id: '',
           fill_timestamp: new Date().toISOString(),
-          odometer_km: Number(this.fuelForm.odometer_km),
+          odometer_km: newOdo,
           fuel_type: this.fuelForm.fuel_type,
-          liters: Number(this.fuelForm.liters),
+          liters: liters,
           total_cost_idr: Number(this.fuelForm.total_cost_idr) || 0,
           receipt_photo_url: this.fuelForm.receipt_photo_base64 ? '[CAPTURED]' : '',
-          km_per_liter_calc: 0
+          km_per_liter_calc: kmPerLiter
         }
       };
 
@@ -1077,13 +1223,14 @@ function supplyChainApp() {
       this.isLoading = true;
       try {
         await this.callApi('CREATE', reqPayload);
-        // Update odometer terkini di tabel Vehicles
-        await this.callApi('UPDATE', {
-          table: 'Vehicles',
-          id: this.fuelForm.vehicle_id,
-          data: { current_odometer_km: Number(this.fuelForm.odometer_km) }
-        });
-        this.notify('Log BBM & odometer armada berhasil disimpan.', 'success');
+        if (newOdo > prevOdo) {
+          await this.callApi('UPDATE', {
+            table: 'Vehicles',
+            id: this.fuelForm.vehicle_id,
+            data: { current_odometer_km: newOdo }
+          });
+        }
+        this.notify(`Log BBM tersimpan${kmPerLiter > 0 ? ' (Rasio: ' + kmPerLiter + ' km/L)' : ''}.`, 'success');
         resetFuel();
         await this.loadFmsData();
       } catch (err) {
@@ -1131,7 +1278,7 @@ function supplyChainApp() {
     },
 
     // ========================================================================
-    // MODUL 5: ADMIN & MASTER (MANAJEMEN USER & BIN LOCATIONS)
+    // MODUL 5: ADMIN & MASTER (USER, BIN LOCATIONS, ROUTES, WAREHOUSES)
     // ========================================================================
     async loadUsersData() {
       const res = await this.callApi('READ', { table: 'Users' });
@@ -1221,12 +1368,100 @@ function supplyChainApp() {
       }
     },
 
+    async submitNewRoute() {
+      const f = this.routeForm;
+      if (!f.route_name) {
+        this.notify('Nama Rute wajib diisi.', 'error');
+        return;
+      }
+      this.isLoading = true;
+      try {
+        const payload = {
+          route_name: f.route_name.trim(),
+          warehouse_id: f.warehouse_id,
+          estimated_distance_km: Number(f.estimated_distance_km) || 0,
+          estimated_duration_min: Number(f.estimated_duration_min) || 0,
+          toll_allowance_idr: Number(f.toll_allowance_idr) || 0
+        };
+        if (f.route_id.trim()) payload.route_id = f.route_id.toUpperCase().trim();
+
+        await this.callApi('CREATE', {
+          table: 'Delivery_Routes',
+          data: payload
+        });
+        this.notify(`Rute "${f.route_name}" berhasil ditambahkan.`, 'success');
+        this.routeForm.route_id = '';
+        this.routeForm.route_name = '';
+        await this.loadTmsData();
+      } catch (err) {
+        this.notify('Gagal tambah rute: ' + err.message, 'error');
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    async submitNewWarehouse() {
+      const f = this.warehouseForm;
+      if (!f.warehouse_id || !f.warehouse_name) {
+        this.notify('Kode Cabang dan Nama Gudang wajib diisi.', 'error');
+        return;
+      }
+      this.isLoading = true;
+      try {
+        await this.callApi('CREATE', {
+          table: 'Warehouses',
+          data: {
+            warehouse_id: f.warehouse_id.toUpperCase().trim(),
+            warehouse_name: f.warehouse_name.trim(),
+            city: f.city.trim() || '-',
+            address: f.address.trim() || '-',
+            lat_long: f.lat_long.trim() || '',
+            geofence_radius_m: Number(f.geofence_radius_m) || 150,
+            status: 'ACTIVE'
+          }
+        });
+        this.notify(`Cabang/Gudang ${f.warehouse_name} berhasil ditambahkan.`, 'success');
+        this.warehouseForm.warehouse_id = '';
+        this.warehouseForm.warehouse_name = '';
+        this.warehouseForm.city = '';
+        this.warehouseForm.address = '';
+        await this.loadMasterBase();
+      } catch (err) {
+        this.notify('Gagal tambah gudang: ' + err.message, 'error');
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    async toggleWarehouseStatus(wh) {
+      const nextStatus = wh.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      this.isLoading = true;
+      try {
+        await this.callApi('UPDATE', {
+          table: 'Warehouses',
+          id: wh.warehouse_id,
+          data: { status: nextStatus }
+        });
+        wh.status = nextStatus;
+        this.notify(`Status gudang ${wh.warehouse_id} diubah menjadi ${nextStatus}.`, 'success');
+      } catch (err) {
+        this.notify('Gagal update gudang: ' + err.message, 'error');
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
     // ========================================================================
     // HELPERS
     // ========================================================================
     getPlateNumber(vehicleId) {
       const v = this.vehicles.find((x) => x.vehicle_id === vehicleId);
       return v ? v.plate_number : vehicleId;
+    },
+
+    getWarehouseName(whId) {
+      const w = this.warehouses.find((x) => x.warehouse_id === whId);
+      return w ? w.warehouse_name : whId;
     },
 
     formatDateTime(isoStr) {
