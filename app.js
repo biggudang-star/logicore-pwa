@@ -3,7 +3,7 @@
  * LOGI-CORE ENTERPRISE PWA v3.1 — FRONTEND APPLICATION ENGINE
  * ============================================================================
  */
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwrmlXpp_YsgjjNWSz5CIqBKTJmecfsZRK8ng9hLVJ3hDVab1fxJNzqgbL77YkEsjcqDA/exec';
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwrmlxpp_YsgjjNWSz5CIqBKTJmecfsZRK8ng9hLVJ3hDVab1fxJNzqgbL77YkEsjcqDA/exec';
 const DEFAULT_API_KEY = 'wms-tms-fms-rahasia-2026-x9k2p8';
 
 if ('serviceWorker' in navigator) {
