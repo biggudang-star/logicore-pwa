@@ -1,4 +1,4 @@
-const CACHE_NAME = 'logicore-pwa-v1';
+const CACHE_NAME = 'logicore-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -20,7 +20,7 @@ self.addEventListener('install', (event) => {
         try {
           await cache.add(url);
         } catch (err) {
-          console.warn('Gagal cache CDN saat install:', url);
+          console.warn('Skip CDN cache:', url);
         }
       }
     })
@@ -39,13 +39,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
-
-  // Jangan intercept request API ke Google Apps Script
   if (reqUrl.hostname.includes('script.google.com') || reqUrl.hostname.includes('googleusercontent.com')) {
     return;
   }
-
-  // Strategi Network-First untuk halaman HTML/JS lokal agar update kode cepat terbaca
   if (reqUrl.origin === location.origin) {
     event.respondWith(
       fetch(event.request)
@@ -58,8 +54,6 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-
-  // Strategi Cache-First untuk library CDN
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
