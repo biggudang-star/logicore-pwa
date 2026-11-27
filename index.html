@@ -39,7 +39,6 @@
       </div>
     </div>
 
-    <!-- Metadata Grid -->
     <div class="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs mb-4 border border-gray-300 p-3">
       <template x-for="m in printDoc.meta" :key="m.label">
         <div class="flex justify-between border-b border-dotted border-gray-300 pb-0.5">
@@ -49,12 +48,11 @@
       </template>
     </div>
 
-    <!-- Tabel Rincian Item -->
     <table class="w-full border-collapse border border-black text-xs mb-8">
       <thead>
         <tr class="bg-gray-100">
           <th class="border border-black px-2 py-1.5 text-center w-10">No</th>
-          <th class="border border-black px-2 py-1.5 text-left" x-text="printDoc.type === 'manifest' ? 'Nomor DO' : 'Nomor DO'"></th>
+          <th class="border border-black px-2 py-1.5 text-left">Nomor DO</th>
           <th class="border border-black px-2 py-1.5 text-left" x-text="printDoc.type === 'manifest' ? 'Nama Pelanggan / Toko' : 'Kode & Nama SKU'"></th>
           <th class="border border-black px-2 py-1.5 text-left" x-text="printDoc.type === 'manifest' ? 'Alamat Tujuan' : 'Lokasi Rak'"></th>
           <th class="border border-black px-2 py-1.5 text-center" x-text="printDoc.type === 'manifest' ? 'Muatan' : 'Batch / Lot'"></th>
@@ -75,7 +73,6 @@
       </tbody>
     </table>
 
-    <!-- Kolom Tanda Tangan -->
     <div class="grid grid-cols-3 gap-6 text-center text-xs mt-10">
       <div>
         <p class="font-semibold mb-14" x-text="printDoc.type === 'manifest' ? 'Admin / Dispatcher,' : 'Admin Gudang,'"></p>
@@ -95,7 +92,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- ANTARMUKA APLIKASI INTERAKTIF (DISEMBUNYIKAN SAAT PRINT)              -->
+  <!-- ANTARMUKA APLIKASI INTERAKTIF                                         -->
   <!-- ===================================================================== -->
   <div class="print:hidden">
 
@@ -111,10 +108,10 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- 1. HALAMAN LOGIN                                                    -->
+    <!-- 1. HALAMAN LOGIN (DENGAN FITUR LIHAT SANDI)                         -->
     <!-- =================================================================== -->
     <template x-if="!session">
-      <div class="min-h-screen flex items-center justify-center bg-slate-900 px-4 py-8">
+      <div class="min-h-screen flex items-center justify-center bg-slate-900 px-4 py-8" x-data="{ showPassword: false }">
         <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 sm:p-8">
           <div class="flex items-center justify-between mb-6">
             <div>
@@ -122,7 +119,7 @@
               <h1 class="text-2xl font-extrabold text-slate-900 mt-1">LogiCore PWA</h1>
               <p class="text-xs text-slate-500">Integrated WMS • TMS • FMS Platform</p>
             </div>
-            <button @click="showConfigModal = !showConfigModal" title="Pengaturan URL API"
+            <button @click="showConfigModal = !showConfigModal" title="Pengaturan Server API"
                     class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -131,8 +128,9 @@
             </button>
           </div>
 
+          <!-- Panel Konfigurasi Endpoint API -->
           <div x-show="showConfigModal" x-transition class="mb-5 p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-            <p class="text-xs font-bold text-slate-700 uppercase">Endpoint Google Apps Script</p>
+            <p class="text-xs font-bold text-slate-700 uppercase">Pengaturan Endpoint Google Apps Script</p>
             <div>
               <label class="block text-xs text-slate-600 mb-1">Web App URL (/exec)</label>
               <input type="text" x-model="apiUrl" class="w-full px-3 py-2 text-xs border rounded-lg" />
@@ -141,9 +139,15 @@
               <label class="block text-xs text-slate-600 mb-1">API Key</label>
               <input type="password" x-model="apiKey" class="w-full px-3 py-2 text-xs border rounded-lg" />
             </div>
-            <button @click="saveApiConfig()" class="w-full py-2 bg-slate-800 text-white text-xs font-semibold rounded-lg">
-              Simpan Konfigurasi
-            </button>
+            <div class="flex gap-2">
+              <button type="button" @click="localStorage.removeItem('sc_api_url'); localStorage.removeItem('sc_api_key'); apiUrl = DEFAULT_API_URL; apiKey = DEFAULT_API_KEY; notify('Reset ke URL default.', 'success')"
+                      class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg">
+                Reset Default
+              </button>
+              <button type="button" @click="saveApiConfig()" class="flex-1 py-2 bg-slate-800 text-white text-xs font-semibold rounded-lg">
+                Simpan Konfigurasi
+              </button>
+            </div>
           </div>
 
           <div x-show="loginError" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs" x-text="loginError"></div>
@@ -156,8 +160,23 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
-              <input type="password" x-model="loginForm.password" required placeholder="••••••••"
-                     class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-600 outline-none" />
+              <div class="relative">
+                <input :type="showPassword ? 'text' : 'password'" x-model="loginForm.password" required placeholder="••••••••"
+                       class="w-full pl-4 pr-11 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-600 outline-none" />
+                <button type="button" @click="showPassword = !showPassword"
+                        :title="showPassword ? 'Sembunyikan sandi' : 'Lihat sandi'"
+                        class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700">
+                  <!-- Ikon Mata Terbuka -->
+                  <svg x-show="!showPassword" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                  <!-- Ikon Mata Tertutup -->
+                  <svg x-show="showPassword" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                  </svg>
+                </button>
+              </div>
             </div>
             <button type="submit" :disabled="loginLoading"
                     class="w-full py-3 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md transition">
@@ -257,14 +276,10 @@
             <span class="font-semibold text-sky-700" x-text="session.role?.role_name"></span>
           </div>
 
-          <!-- =============================================================== -->
-          <!-- CONTENT BODY                                                    -->
-          <!-- =============================================================== -->
+          <!-- CONTENT BODY -->
           <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
 
-            <!-- ============================================================= -->
-            <!-- TAB 1: DASHBOARD RINGKASAN                                    -->
-            <!-- ============================================================= -->
+            <!-- TAB 1: DASHBOARD -->
             <section x-show="activeTab === 'dashboard'" class="space-y-6">
               <div>
                 <h1 class="text-xl font-bold text-slate-900">Ringkasan Operasional</h1>
@@ -294,7 +309,6 @@
                 </div>
               </div>
 
-              <!-- Akses Cepat Operasional -->
               <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
                 <h2 class="text-xs font-bold uppercase text-slate-500 mb-3">Aksi Cepat Operasional</h2>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -321,7 +335,6 @@
                 </div>
               </div>
 
-              <!-- Panel Antrean Offline -->
               <div x-show="offlineQueue.length > 0" class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
                 <div class="flex items-center justify-between mb-2">
                   <h3 class="text-sm font-bold text-amber-900">Antrean Transaksi Offline (<span x-text="offlineQueue.length"></span>)</h3>
@@ -341,9 +354,7 @@
               </div>
             </section>
 
-            <!-- ============================================================= -->
-            <!-- TAB 2: WMS GUDANG (PICKING + PRINT, STOK RAK, & INBOUND)      -->
-            <!-- ============================================================= -->
+            <!-- TAB 2: WMS GUDANG -->
             <section x-show="activeTab === 'wms'" class="space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -360,7 +371,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB WMS 1: OUTBOUND PICKING -->
               <div x-show="wmsSubTab === 'picking'" class="space-y-4">
                 <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-2">
                   <input type="text" x-model="pickSearch" placeholder="Cari No. DO, Kode SKU, atau Rak..."
@@ -370,12 +380,10 @@
                     <option value="STAGED">Status: STAGED (Selesai Pick)</option>
                     <option value="ALL">Semua Status</option>
                   </select>
-                  <button @click="printPickingList()"
-                          class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg">
+                  <button @click="printPickingList()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg">
                     Cetak Picking List
                   </button>
-                  <button @click="openScanner()"
-                          class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-lg">
+                  <button @click="openScanner()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-lg">
                     Scan Barcode
                   </button>
                 </div>
@@ -421,7 +429,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB WMS 2: MONITORING STOK & STOCK OPNAME -->
               <div x-show="wmsSubTab === 'stock'" class="space-y-4">
                 <div class="bg-white p-3 rounded-xl border border-slate-200 flex gap-2">
                   <input type="text" x-model="stockSearch" placeholder="Cari SKU, Kode Rak, atau Batch..."
@@ -455,7 +462,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB WMS 3: INBOUND RECEIVING -->
               <div x-show="wmsSubTab === 'inbound'" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm max-w-2xl space-y-4">
                 <h2 class="text-base font-bold text-slate-900 border-b pb-2">Form Penerimaan Barang Masuk (Inbound & Putaway)</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -516,9 +522,7 @@
               </div>
             </section>
 
-            <!-- ============================================================= -->
-            <!-- TAB 3: TMS (DISPATCH MANIFEST, PRINT SJ, TUTUP TRIP, & e-POD) -->
-            <!-- ============================================================= -->
+            <!-- TAB 3: TMS -->
             <section x-show="activeTab === 'tms'" class="space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -535,7 +539,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB TMS 1: BUAT MANIFEST / DISPATCH -->
               <div x-show="tmsSubTab === 'manifest'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
                   <h2 class="text-base font-bold text-slate-900 border-b pb-2">Terbitkan Surat Jalan (Manifest)</h2>
@@ -545,8 +548,7 @@
 
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Pengiriman</label>
-                    <input type="date" x-model="manifestForm.trip_date"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="date" x-model="manifestForm.trip_date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
 
                   <div>
@@ -588,9 +590,7 @@
                 <div class="lg:col-span-2 space-y-3">
                   <div class="flex items-center justify-between">
                     <h2 class="text-sm font-bold text-slate-700 uppercase">Pilih DO Siap Kirim (<span x-text="readyToShipList.length"></span>)</h2>
-                    <button @click="selectAllReadyDo()" class="text-xs font-bold text-sky-600 hover:underline">
-                      Pilih / Batal Semua
-                    </button>
+                    <button @click="selectAllReadyDo()" class="text-xs font-bold text-sky-600 hover:underline">Pilih / Batal Semua</button>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[34rem] overflow-y-auto pr-1">
@@ -610,7 +610,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB TMS 2: FORM SUBMIT e-POD -->
               <div x-show="tmsSubTab === 'pod'" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm max-w-2xl space-y-4">
                 <h2 class="text-base font-bold text-slate-900 border-b pb-2">Form Elektronik Proof of Delivery (e-POD)</h2>
 
@@ -693,7 +692,6 @@
                 </button>
               </div>
 
-              <!-- SUB-TAB TMS 3: DAFTAR MANIFEST (CETAK SJ + TUTUP TRIP) & SEMUA DO -->
               <div x-show="tmsSubTab === 'shipments'" class="space-y-6">
                 <div x-show="manifests.length > 0" class="space-y-2">
                   <h2 class="text-sm font-bold text-slate-700 uppercase">Daftar Manifest / Surat Jalan (<span x-text="manifests.length"></span>)</h2>
@@ -711,8 +709,7 @@
                                 x-text="m.manifest_status"></span>
                         </div>
                         <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
-                          <button @click="printManifest(m)"
-                                  class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg">
+                          <button @click="printManifest(m)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg">
                             Cetak Surat Jalan
                           </button>
                           <button x-show="m.manifest_status !== 'COMPLETED'" @click="completeDeliveryManifest(m)"
@@ -764,9 +761,7 @@
               </div>
             </section>
 
-            <!-- ============================================================= -->
-            <!-- TAB 4: FMS ARMADA (ARMADA, DRIVER, BBM, & MAINTENANCE)        -->
-            <!-- ============================================================= -->
+            <!-- TAB 4: FMS ARMADA -->
             <section x-show="activeTab === 'fms'" class="space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -783,15 +778,10 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB FMS 1: ARMADA & DRIVER -->
               <div x-show="fmsSubTab === 'fleet'" class="space-y-6">
                 <div class="flex flex-wrap gap-2">
-                  <button @click="showAddVehicleModal = true" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl">
-                    + Tambah Armada
-                  </button>
-                  <button @click="showAddDriverModal = true" class="px-4 py-2 bg-sky-600 text-white text-xs font-bold rounded-xl">
-                    + Daftarkan Driver
-                  </button>
+                  <button @click="showAddVehicleModal = true" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl">+ Tambah Armada</button>
+                  <button @click="showAddDriverModal = true" class="px-4 py-2 bg-sky-600 text-white text-xs font-bold rounded-xl">+ Daftarkan Driver</button>
                 </div>
 
                 <div>
@@ -843,7 +833,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB FMS 2: LOG BBM -->
               <div x-show="fmsSubTab === 'fuel'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
                   <h2 class="text-base font-bold text-slate-900 border-b pb-2">Catat Pengisian BBM</h2>
@@ -859,8 +848,7 @@
                   <div class="grid grid-cols-2 gap-2">
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Odometer Baru *</label>
-                      <input type="number" x-model="fuelForm.odometer_km" placeholder="45210"
-                             class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                      <input type="number" x-model="fuelForm.odometer_km" placeholder="45210" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                     </div>
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis BBM</label>
@@ -875,13 +863,11 @@
                   <div class="grid grid-cols-2 gap-2">
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Liter *</label>
-                      <input type="number" step="0.1" x-model="fuelForm.liters" placeholder="25.5"
-                             class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                      <input type="number" step="0.1" x-model="fuelForm.liters" placeholder="25.5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                     </div>
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Total Biaya (Rp)</label>
-                      <input type="number" x-model="fuelForm.total_cost_idr" placeholder="175000"
-                             class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                      <input type="number" x-model="fuelForm.total_cost_idr" placeholder="175000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                     </div>
                   </div>
                   <div>
@@ -910,7 +896,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB FMS 3: MAINTENANCE & KIR -->
               <div x-show="fmsSubTab === 'maint'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
                   <h2 class="text-base font-bold text-slate-900 border-b pb-2">Catat Servis / Perpanjangan KIR</h2>
@@ -939,14 +924,12 @@
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan Pekerjaan *</label>
-                    <input type="text" x-model="maintForm.description" placeholder="Contoh: Ganti oli mesin & kampas rem"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="maintForm.description" placeholder="Contoh: Ganti oli mesin & kampas rem" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Bengkel / Vendor</label>
-                      <input type="text" x-model="maintForm.vendor_workshop" placeholder="Bengkel Resmi"
-                             class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                      <input type="text" x-model="maintForm.vendor_workshop" placeholder="Bengkel Resmi" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                     </div>
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Biaya (Rp)</label>
@@ -988,9 +971,7 @@
               </div>
             </section>
 
-            <!-- ============================================================= -->
-            <!-- TAB 5: ADMIN & MASTER (USER, BIN, RUTE, & CABANG GUDANG)      -->
-            <!-- ============================================================= -->
+            <!-- TAB 5: ADMIN & MASTER -->
             <section x-show="activeTab === 'master'" class="space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1009,24 +990,20 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB MASTER 1: MANAJEMEN USER -->
               <div x-show="masterSubTab === 'users'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
                   <h2 class="text-base font-bold text-slate-900 border-b pb-2">Tambah Akun Pengguna Baru</h2>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Username / NIK *</label>
-                    <input type="text" x-model="userForm.username" placeholder="Contoh: budi_wh"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="userForm.username" placeholder="Contoh: budi_wh" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
-                    <input type="text" x-model="userForm.full_name" placeholder="Contoh: Budi Santoso"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="userForm.full_name" placeholder="Contoh: Budi Santoso" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Awal *</label>
-                    <input type="password" x-model="userForm.password" placeholder="Minimal 6 karakter"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="password" x-model="userForm.password" placeholder="Minimal 6 karakter" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Peran / Role RBAC *</label>
@@ -1047,11 +1024,9 @@
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp</label>
-                    <input type="text" x-model="userForm.phone_wa" placeholder="62812..."
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="userForm.phone_wa" placeholder="62812..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
-                  <button @click="submitNewUser()" :disabled="isLoading"
-                          class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl">
+                  <button @click="submitNewUser()" :disabled="isLoading" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl">
                     Simpan Akun User
                   </button>
                 </div>
@@ -1066,8 +1041,7 @@
                           <h3 class="font-bold text-slate-900 text-sm mt-1" x-text="u.full_name"></h3>
                           <p class="text-xs text-slate-500" x-text="'Username: ' + u.username + ' • Hub: ' + u.assigned_warehouse_id"></p>
                         </div>
-                        <button @click="toggleUserActive(u)"
-                                class="px-2.5 py-1 rounded-full text-[11px] font-bold"
+                        <button @click="toggleUserActive(u)" class="px-2.5 py-1 rounded-full text-[11px] font-bold"
                                 :class="(u.is_active === true || String(u.is_active).toUpperCase() === 'TRUE') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
                                 x-text="(u.is_active === true || String(u.is_active).toUpperCase() === 'TRUE') ? 'AKTIF' : 'NONAKTIF'"></button>
                       </div>
@@ -1076,7 +1050,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB MASTER 2: LOKASI RAK (BIN LOCATIONS) -->
               <div x-show="masterSubTab === 'bins'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
                   <h2 class="text-base font-bold text-slate-900 border-b pb-2">Tambah Lokasi Rak (Bin)</h2>
@@ -1090,13 +1063,11 @@
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Bin Unik *</label>
-                    <input type="text" x-model="binForm.bin_id" placeholder="Contoh: A1-01-01"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="binForm.bin_id" placeholder="Contoh: A1-01-01" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Rak / Lorong *</label>
-                    <input type="text" x-model="binForm.rack_code" placeholder="Contoh: RACK-A1"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="binForm.rack_code" placeholder="Contoh: RACK-A1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Zona Suhu / Penyimpanan</label>
@@ -1107,9 +1078,7 @@
                       <option value="STAGING">STAGING (Area Muat/Bongkar)</option>
                     </select>
                   </div>
-                  <button @click="submitNewBin()" class="w-full py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl">
-                    Simpan Lokasi Rak
-                  </button>
+                  <button @click="submitNewBin()" class="w-full py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl">Simpan Lokasi Rak</button>
                 </div>
 
                 <div class="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-2.5 h-fit">
@@ -1123,7 +1092,6 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB MASTER 3: MASTER RUTE PENGIRIMAN -->
               <div x-show="masterSubTab === 'routes'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
                   <h2 class="text-base font-bold text-slate-900 border-b pb-2">Tambah Rute Pengiriman</h2>
@@ -1137,8 +1105,7 @@
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Jalur / Rute *</label>
-                    <input type="text" x-model="routeForm.route_name" placeholder="Contoh: Cikarang - Karawang Barat"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="routeForm.route_name" placeholder="Contoh: Cikarang - Karawang Barat" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
@@ -1154,9 +1121,7 @@
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Plafon Uang Tol (Rp)</label>
                     <input type="number" x-model="routeForm.toll_allowance_idr" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
-                  <button @click="submitNewRoute()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl">
-                    Simpan Master Rute
-                  </button>
+                  <button @click="submitNewRoute()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl">Simpan Master Rute</button>
                 </div>
 
                 <div class="lg:col-span-2 space-y-2">
@@ -1174,46 +1139,38 @@
                 </div>
               </div>
 
-              <!-- SUB-TAB MASTER 4: CABANG / GUDANG (WAREHOUSES) -->
               <div x-show="masterSubTab === 'warehouses'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
                   <h2 class="text-base font-bold text-slate-900 border-b pb-2">Tambah Cabang / Hub Gudang</h2>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Hub *</label>
-                      <input type="text" x-model="warehouseForm.warehouse_id" placeholder="WH-CKR-02"
-                             class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl uppercase" />
+                      <input type="text" x-model="warehouseForm.warehouse_id" placeholder="WH-CKR-02" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl uppercase" />
                     </div>
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Kota / Wilayah</label>
-                      <input type="text" x-model="warehouseForm.city" placeholder="Cikarang"
-                             class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                      <input type="text" x-model="warehouseForm.city" placeholder="Cikarang" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                     </div>
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Gudang / Hub *</label>
-                    <input type="text" x-model="warehouseForm.warehouse_name" placeholder="Hub Distribusi Cikarang"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="warehouseForm.warehouse_name" placeholder="Hub Distribusi Cikarang" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Lengkap</label>
-                    <input type="text" x-model="warehouseForm.address" placeholder="Kawasan Industri Jababeka..."
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                    <input type="text" x-model="warehouseForm.address" placeholder="Kawasan Industri Jababeka..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Koordinat GPS</label>
-                      <input type="text" x-model="warehouseForm.lat_long" placeholder="-6.2845, 107.1421"
-                             class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+                      <input type="text" x-model="warehouseForm.lat_long" placeholder="-6.2845, 107.1421" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                     </div>
                     <div>
                       <label class="block text-xs font-semibold text-slate-700 mb-1">Radius Geofence (m)</label>
                       <input type="number" x-model="warehouseForm.geofence_radius_m" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
                     </div>
                   </div>
-                  <button @click="submitNewWarehouse()" class="w-full py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl">
-                    Simpan Cabang Gudang
-                  </button>
+                  <button @click="submitNewWarehouse()" class="w-full py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl">Simpan Cabang Gudang</button>
                 </div>
 
                 <div class="lg:col-span-2 space-y-2">
@@ -1227,8 +1184,7 @@
                           <p class="text-xs text-slate-500 mt-0.5" x-text="w.address"></p>
                           <p class="text-[11px] text-slate-400 mt-1" x-text="'GPS: ' + (w.lat_long || '-') + ' (Radius: ' + w.geofence_radius_m + 'm)'"></p>
                         </div>
-                        <button @click="toggleWarehouseStatus(w)"
-                                class="px-2.5 py-1 rounded-full text-[11px] font-bold"
+                        <button @click="toggleWarehouseStatus(w)" class="px-2.5 py-1 rounded-full text-[11px] font-bold"
                                 :class="w.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
                                 x-text="w.status"></button>
                       </div>
@@ -1255,11 +1211,7 @@
       </div>
     </template>
 
-    <!-- =================================================================== -->
-    <!-- MODALS (SCANNER, STOCK OPNAME, TAMBAH ARMADA, TAMBAH DRIVER)        -->
-    <!-- =================================================================== -->
-
-    <!-- Modal Barcode Scanner -->
+    <!-- MODALS -->
     <div x-show="scannerOpen" x-cloak class="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
         <div class="p-4 bg-slate-900 text-white flex items-center justify-between">
@@ -1272,7 +1224,6 @@
       </div>
     </div>
 
-    <!-- Modal Stock Opname -->
     <div x-show="editingStock" x-cloak class="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-xl">
         <h3 class="font-bold text-base text-slate-900">Penyesuaian Stok Fisik (Opname)</h3>
@@ -1288,7 +1239,6 @@
       </div>
     </div>
 
-    <!-- Modal Tambah Armada -->
     <div x-show="showAddVehicleModal" x-cloak class="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-xl">
         <h3 class="font-bold text-base text-slate-900 border-b pb-2">Tambah Unit Armada Baru</h3>
@@ -1339,7 +1289,6 @@
       </div>
     </div>
 
-    <!-- Modal Daftarkan Driver -->
     <div x-show="showAddDriverModal" x-cloak class="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-xl">
         <h3 class="font-bold text-base text-slate-900 border-b pb-2">Daftarkan Profil Driver</h3>
