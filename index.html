@@ -9,9 +9,73 @@
   <title>LogiCore Enterprise v3 — WMS • TMS • FMS</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=4"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    function initSafeApp() {
+      const base = (typeof supplyChainApp === 'function') ? supplyChainApp() : {};
+      return {
+        showAddVehicleModal: false,
+        showAddDriverModal: false,
+        masterSubTab: 'users',
+        vehicleForm: {
+          plate_number: '',
+          vehicle_type: 'PICKUP',
+          brand_model: '',
+          max_payload_kg: 1000,
+          max_volume_cbm: 6,
+          current_odometer_km: 0,
+          stnk_expiry_date: '',
+          kir_expiry_date: '',
+          operational_status: 'AVAILABLE'
+        },
+        driverForm: {
+          user_id: '',
+          license_type: 'SIM B1',
+          license_number: '',
+          license_expiry_date: '',
+          assigned_vehicle_id: '',
+          driver_status: 'ACTIVE'
+        },
+        userForm: {
+          username: '',
+          full_name: '',
+          email: '',
+          password: '',
+          role_id: 'ROL-WAREHOUSE',
+          assigned_warehouse_id: 'WH-CBT-01',
+          phone_wa: ''
+        },
+        binForm: {
+          bin_id: '',
+          warehouse_id: 'WH-CBT-01',
+          zone_type: 'AMBIENT',
+          rack_code: '',
+          max_capacity_cbm: 10,
+          status: 'ACTIVE'
+        },
+        routeForm: {
+          route_id: '',
+          route_name: '',
+          warehouse_id: 'WH-CBT-01',
+          estimated_distance_km: 25,
+          estimated_duration_min: 60,
+          toll_allowance_idr: 0
+        },
+        warehouseForm: {
+          warehouse_id: '',
+          warehouse_name: '',
+          city: '',
+          address: '',
+          lat_long: '',
+          geofence_radius_m: 150,
+          status: 'ACTIVE'
+        },
+        ...base
+      };
+    }
+  </script>
   <style>
     [x-cloak] { display: none !important; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -21,9 +85,9 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 antialiased" x-data="supplyChainApp()" x-init="init()">
+<body class="bg-slate-100 text-slate-800 antialiased" x-data="initSafeApp()" x-init="init()">
 
-  <!-- DOKUMEN CETAK ENTERPRISE (HANYA MUNCUL SAAT WINDOW.PRINT) -->
+  <!-- DOKUMEN CETAK ENTERPRISE -->
   <div id="print-area" class="hidden print:block bg-white text-black p-2">
     <div class="border-b-2 border-black pb-3 mb-4 flex justify-between items-start">
       <div>
@@ -103,7 +167,7 @@
       <span x-text="toast.message"></span>
     </div>
 
-    <!-- 1. HALAMAN LOGIN (TANPA IKON GERIGI + FITUR LIHAT SANDI) -->
+    <!-- 1. HALAMAN LOGIN -->
     <template x-if="!session">
       <div class="min-h-screen flex items-center justify-center bg-slate-900 px-4 py-8" x-data="{ showPassword: false }">
         <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 sm:p-8">
@@ -232,691 +296,4 @@
           <!-- MOBILE SYNC BAR -->
           <div class="sm:hidden bg-slate-50 border-b border-slate-200 px-4 py-1.5 flex items-center justify-between text-[11px] text-slate-500">
             <span>Sync: <strong class="text-slate-700" x-text="lastSyncTime"></strong></span>
-            <span class="font-semibold text-sky-700" x-text="session.role?.role_name"></span>
-          </div>
-
-          <!-- CONTENT BODY -->
-          <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-
-            <!-- TAB 1: DASHBOARD -->
-            <section x-show="activeTab === 'dashboard'" class="space-y-6">
-              <div>
-                <h1 class="text-xl font-bold text-slate-900">Ringkasan Operasional</h1>
-                <p class="text-xs text-slate-500" x-text="'Cakupan Data: ' + summary.scope"></p>
-              </div>
-
-              <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                  <p class="text-xs font-medium text-slate-500">Pending Picking (WMS)</p>
-                  <p class="text-2xl font-extrabold text-amber-600 mt-1" x-text="summary.wms.pending_pick_lines"></p>
-                  <p class="text-[11px] text-slate-400 mt-1" x-text="summary.wms.completed_pick_lines + ' baris selesai • ' + summary.wms.total_sku + ' SKU'"></p>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                  <p class="text-xs font-medium text-slate-500">DO Siap Kirim (TMS)</p>
-                  <p class="text-2xl font-extrabold text-sky-600 mt-1" x-text="summary.tms.ready_to_ship"></p>
-                  <p class="text-[11px] text-slate-400 mt-1" x-text="summary.tms.in_transit + ' dalam perjalanan'"></p>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                  <p class="text-xs font-medium text-slate-500">Performa OTIF</p>
-                  <p class="text-2xl font-extrabold text-emerald-600 mt-1" x-text="summary.tms.otif_pct + '%'"></p>
-                  <p class="text-[11px] text-slate-400 mt-1" x-text="summary.tms.delivered + ' DO terkirim'"></p>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                  <p class="text-xs font-medium text-slate-500">Armada Operasional</p>
-                  <p class="text-2xl font-extrabold text-slate-800 mt-1" x-text="summary.fms.operational_vehicles + ' / ' + summary.fms.total_vehicles"></p>
-                  <p class="text-[11px] text-rose-500 mt-1" x-text="summary.fms.in_maintenance + ' unit servis'"></p>
-                </div>
-              </div>
-
-              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <h2 class="text-xs font-bold uppercase text-slate-500 mb-3">Aksi Cepat Operasional</h2>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <button x-show="availableMenus.some(m => m.id === 'wms')" @click="switchTab('wms'); wmsSubTab = 'picking'"
-                          class="p-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 text-left transition">
-                    <p class="font-bold text-sm">Scan & Cetak Picking</p>
-                    <p class="text-[11px] text-amber-700">Proses DO keluar gudang</p>
-                  </button>
-                  <button x-show="availableMenus.some(m => m.id === 'tms')" @click="switchTab('tms'); tmsSubTab = 'manifest'"
-                          class="p-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 text-left transition">
-                    <p class="font-bold text-sm">Buat Manifest</p>
-                    <p class="text-[11px] text-sky-700">Tugaskan DO ke armada</p>
-                  </button>
-                  <button x-show="availableMenus.some(m => m.id === 'tms')" @click="switchTab('tms'); tmsSubTab = 'pod'; $nextTick(() => initSignaturePad())"
-                          class="p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-left transition">
-                    <p class="font-bold text-sm">Input e-POD</p>
-                    <p class="text-[11px] text-emerald-700">Foto, TTD & GPS serah terima</p>
-                  </button>
-                  <button x-show="availableMenus.some(m => m.id === 'master')" @click="switchTab('master'); masterSubTab = 'users'"
-                          class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-left transition">
-                    <p class="font-bold text-sm">User & Master Data</p>
-                    <p class="text-[11px] text-slate-600">Cabang, rute, rak & akun</p>
-                  </button>
-                </div>
-              </div>
-
-              <div x-show="offlineQueue.length > 0" class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-                <div class="flex items-center justify-between mb-2">
-                  <h3 class="text-sm font-bold text-amber-900">Antrean Transaksi Offline (<span x-text="offlineQueue.length"></span>)</h3>
-                  <button @click="flushOfflineQueue()" :disabled="!isOnline || isFlushingQueue"
-                          class="px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-lg disabled:opacity-50">
-                    Kirim Sekarang
-                  </button>
-                </div>
-                <ul class="space-y-1 text-xs text-amber-800">
-                  <template x-for="q in offlineQueue" :key="q.queue_id">
-                    <li class="flex justify-between py-1 border-b border-amber-200/60">
-                      <span x-text="q.label"></span>
-                      <span class="text-amber-600" x-text="q.created_at"></span>
-                    </li>
-                  </template>
-                </ul>
-              </div>
-            </section>
-
-            <!-- TAB 2: WMS GUDANG -->
-            <section x-show="activeTab === 'wms'" class="space-y-4">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h1 class="text-xl font-bold text-slate-900">Warehouse Management (WMS)</h1>
-                  <p class="text-xs text-slate-500">Outbound Picking, Saldo Stok Rak & Penerimaan Barang (Inbound)</p>
-                </div>
-                <div class="flex rounded-xl bg-slate-200 p-1 text-xs font-bold self-start">
-                  <button @click="wmsSubTab = 'picking'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="wmsSubTab === 'picking' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Outbound Picking</button>
-                  <button @click="wmsSubTab = 'stock'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="wmsSubTab === 'stock' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Stok & Rak</button>
-                  <button @click="wmsSubTab = 'inbound'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="wmsSubTab === 'inbound' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">+ Inbound</button>
-                </div>
-              </div>
-
-              <div x-show="wmsSubTab === 'picking'" class="space-y-4">
-                <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-2">
-                  <input type="text" x-model="pickSearch" placeholder="Cari No. DO, Kode SKU, atau Rak..."
-                         class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
-                  <select x-model="pickStatusFilter" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-                    <option value="OPEN">Status: OPEN (Belum Pick)</option>
-                    <option value="STAGED">Status: STAGED (Selesai Pick)</option>
-                    <option value="ALL">Semua Status</option>
-                  </select>
-                  <button @click="printPickingList()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg">
-                    Cetak Picking List
-                  </button>
-                  <button @click="openScanner()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-lg">
-                    Scan Barcode
-                  </button>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <template x-for="item in filteredPickList" :key="item.pick_id">
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3">
-                      <div class="flex items-start justify-between gap-2">
-                        <div>
-                          <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700" x-text="'DO: ' + item.do_number"></span>
-                          <h3 class="text-base font-extrabold text-slate-900 mt-1" x-text="item.sku_id"></h3>
-                          <p class="text-xs font-medium text-slate-700" x-text="getSkuName(item.sku_id)"></p>
-                          <p class="text-[11px] text-slate-400 mt-0.5" x-text="'Rak: ' + (item.source_bin_id || 'Default') + ' • Batch: ' + item.batch_lot_no"></p>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold"
-                              :class="item.pick_status === 'OPEN' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'"
-                              x-text="item.pick_status"></span>
-                      </div>
-
-                      <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                        <div class="text-xs">
-                          <span class="text-slate-500">Order:</span>
-                          <strong class="text-slate-900 text-sm" x-text="item.qty_ordered"></strong>
-                        </div>
-
-                        <template x-if="item.pick_status === 'OPEN'">
-                          <div class="flex items-center gap-2">
-                            <input type="number" x-model="pickQuantities[item.pick_id]" min="1" :max="item.qty_ordered"
-                                   class="w-20 px-2.5 py-1.5 text-sm font-bold border border-slate-300 rounded-lg text-center" />
-                            <button @click="confirmPickItem(item)"
-                                    class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">
-                              Konfirmasi Pick
-                            </button>
-                          </div>
-                        </template>
-
-                        <template x-if="item.pick_status !== 'OPEN'">
-                          <span class="text-xs font-semibold text-emerald-700" x-text="'Terambil: ' + item.qty_picked + ' unit'"></span>
-                        </template>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-
-              <div x-show="wmsSubTab === 'stock'" class="space-y-4">
-                <div class="bg-white p-3 rounded-xl border border-slate-200 flex gap-2">
-                  <input type="text" x-model="stockSearch" placeholder="Cari SKU, Kode Rak, atau Batch..."
-                         class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none" />
-                </div>
-
-                <div x-show="stocks.length === 0" class="bg-white p-6 rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
-                  Belum ada saldo stok tercatat. Gunakan tab <strong>+ Inbound</strong> untuk mencatat penerimaan stok awal.
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <template x-for="stk in filteredStocks" :key="stk.stock_id">
-                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                      <div class="flex justify-between items-start">
-                        <div>
-                          <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-sky-50 text-sky-700" x-text="'Rak: ' + stk.bin_id"></span>
-                          <h3 class="font-extrabold text-slate-900 text-sm mt-1" x-text="stk.sku_id"></h3>
-                          <p class="text-xs text-slate-600 truncate" x-text="getSkuName(stk.sku_id)"></p>
-                        </div>
-                        <div class="text-right">
-                          <p class="text-xl font-black text-slate-900" x-text="stk.qty_on_hand"></p>
-                          <p class="text-[10px] text-slate-400">On Hand</p>
-                        </div>
-                      </div>
-                      <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                        <span x-text="'Batch: ' + stk.batch_lot_no + (stk.expiry_date ? ' | ED: ' + stk.expiry_date : '')"></span>
-                        <button @click="openAdjustStock(stk)" class="text-sky-600 font-bold hover:underline">Opname</button>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-              </div>
-
-              <div x-show="wmsSubTab === 'inbound'" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm max-w-2xl space-y-4">
-                <h2 class="text-base font-bold text-slate-900 border-b pb-2">Form Penerimaan Barang Masuk (Inbound & Putaway)</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">No. PO / Surat Jalan *</label>
-                    <input type="text" x-model="inboundForm.po_do_ref" placeholder="PO-2026-001"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Supplier / Principal</label>
-                    <input type="text" x-model="inboundForm.supplier_name" placeholder="PT. Jordan / Pabrik"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Produk (SKU) *</label>
-                  <select x-model="inboundForm.sku_id" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
-                    <option value="">-- Pilih Master SKU --</option>
-                    <template x-for="sku in skus" :key="sku.sku_id">
-                      <option :value="sku.sku_id" x-text="sku.sku_id + ' — ' + sku.sku_name"></option>
-                    </template>
-                  </select>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Diterima *</label>
-                    <input type="number" min="1" x-model="inboundForm.qty_received" placeholder="100"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Batch / Lot</label>
-                    <input type="text" x-model="inboundForm.batch_lot_no"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Expired Date (FEFO)</label>
-                    <input type="date" x-model="inboundForm.expiry_date"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Lokasi Rak Tujuan (Putaway)</label>
-                  <select x-model="inboundForm.target_bin_id" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
-                    <option value="">-- Default Staging / Rak Umum --</option>
-                    <template x-for="b in bins" :key="b.bin_id">
-                      <option :value="b.bin_id" x-text="b.bin_id + ' (' + b.zone_type + ' - ' + b.rack_code + ')'"></option>
-                    </template>
-                  </select>
-                </div>
-
-                <button @click="submitInboundReceiving()" :disabled="isLoading"
-                        class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl shadow">
-                  Simpan Penerimaan & Tambah Stok
-                </button>
-              </div>
-            </section>
-
-            <!-- TAB 3: TMS -->
-            <section x-show="activeTab === 'tms'" class="space-y-4">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h1 class="text-xl font-bold text-slate-900">Transportation & e-POD (TMS)</h1>
-                  <p class="text-xs text-slate-500">Konsolidasi DO ke Manifest, Cetak Surat Jalan & Bukti Serah Terima</p>
-                </div>
-                <div class="flex rounded-xl bg-slate-200 p-1 text-xs font-bold self-start">
-                  <button @click="tmsSubTab = 'manifest'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="tmsSubTab === 'manifest' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Buat Manifest</button>
-                  <button @click="tmsSubTab = 'pod'; $nextTick(() => initSignaturePad())" class="px-3 py-1.5 rounded-lg transition"
-                          :class="tmsSubTab === 'pod' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Input e-POD</button>
-                  <button @click="tmsSubTab = 'shipments'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="tmsSubTab === 'shipments' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Manifest & DO</button>
-                </div>
-              </div>
-
-              <div x-show="tmsSubTab === 'manifest'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
-                  <h2 class="text-base font-bold text-slate-900 border-b pb-2">Terbitkan Surat Jalan (Manifest)</h2>
-                  <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
-                    DO Terpilih: <strong class="text-base" x-text="selectedDoIds.length"></strong> dokumen
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Pengiriman</label>
-                    <input type="date" x-model="manifestForm.trip_date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Armada *</label>
-                    <select x-model="manifestForm.vehicle_id" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                      <option value="">-- Pilih Kendaraan --</option>
-                      <template x-for="v in vehicles" :key="v.vehicle_id">
-                        <option :value="v.vehicle_id" x-text="v.plate_number + ' — ' + v.vehicle_type + ' (' + v.operational_status + ')'"></option>
-                      </template>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Driver Bertugas *</label>
-                    <select x-model="manifestForm.driver_id" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                      <option value="">-- Pilih Driver --</option>
-                      <template x-for="d in drivers" :key="d.driver_id">
-                        <option :value="d.driver_id" x-text="getDriverName(d)"></option>
-                      </template>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Rute Pengiriman</label>
-                    <select x-model="manifestForm.route_id" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                      <option value="">-- Rute Bebas / Multi-Drop --</option>
-                      <template x-for="r in routes" :key="r.route_id">
-                        <option :value="r.route_id" x-text="r.route_name + ' (' + r.estimated_distance_km + ' km)'"></option>
-                      </template>
-                    </select>
-                  </div>
-
-                  <button @click="createDeliveryManifest()" :disabled="isLoading || selectedDoIds.length === 0"
-                          class="w-full py-3 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow">
-                    Terbitkan Manifest & Berangkatkan
-                  </button>
-                </div>
-
-                <div class="lg:col-span-2 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <h2 class="text-sm font-bold text-slate-700 uppercase">Pilih DO Siap Kirim (<span x-text="readyToShipList.length"></span>)</h2>
-                    <button @click="selectAllReadyDo()" class="text-xs font-bold text-sky-600 hover:underline">Pilih / Batal Semua</button>
-                  </div>
-
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[34rem] overflow-y-auto pr-1">
-                    <template x-for="shp in readyToShipList" :key="shp.shipment_id">
-                      <label class="bg-white p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3"
-                             :class="selectedDoIds.includes(shp.shipment_id) ? 'border-sky-500 bg-sky-50/40 ring-1 ring-sky-500' : 'border-slate-200'">
-                        <input type="checkbox" :checked="selectedDoIds.includes(shp.shipment_id)" @change="toggleSelectDo(shp.shipment_id)"
-                               class="mt-1 w-4 h-4 text-sky-600 rounded" />
-                        <div class="min-w-0">
-                          <span class="text-xs font-bold text-sky-700" x-text="shp.do_number"></span>
-                          <p class="font-bold text-slate-900 text-sm truncate" x-text="shp.customer_name"></p>
-                          <p class="text-[11px] text-slate-500 truncate" x-text="shp.delivery_address"></p>
-                        </div>
-                      </label>
-                    </template>
-                  </div>
-                </div>
-              </div>
-
-              <div x-show="tmsSubTab === 'pod'" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm max-w-2xl space-y-4">
-                <h2 class="text-base font-bold text-slate-900 border-b pb-2">Form Elektronik Proof of Delivery (e-POD)</h2>
-
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Nomor DO / Pengiriman *</label>
-                  <select x-model="podForm.shipment_id" @change="onSelectPodShipment()"
-                          class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
-                    <option value="">-- Pilih DO Aktif --</option>
-                    <template x-for="shp in activeShipmentsForPod" :key="shp.shipment_id">
-                      <option :value="shp.shipment_id" x-text="shp.do_number + ' — ' + shp.customer_name + ' [' + shp.shipment_status + ']'"></option>
-                    </template>
-                  </select>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Penerima di Toko *</label>
-                    <input type="text" x-model="podForm.receiver_name" placeholder="Contoh: Bpk. Hendra"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jabatan Penerima</label>
-                    <input type="text" x-model="podForm.receiver_role"
-                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Status Serah Terima</label>
-                  <select x-model="podForm.pod_status" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                    <option value="FULL_DELIVERED">FULL DELIVERED (Diterima Lengkap)</option>
-                    <option value="PARTIAL_REJECT">PARTIAL REJECT (Tolak Sebagian)</option>
-                    <option value="FULL_REJECT">FULL REJECT (Batal / Tutup)</option>
-                  </select>
-                </div>
-
-                <div x-show="podForm.pod_status !== 'FULL_DELIVERED'">
-                  <label class="block text-xs font-semibold text-rose-700 mb-1">Alasan Tolakan / Retur</label>
-                  <input type="text" x-model="podForm.reject_reason" placeholder="Contoh: Toko tutup / kemasan penyok"
-                         class="w-full px-3 py-2 text-sm border border-rose-300 rounded-xl" />
-                </div>
-
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Titik Koordinat GPS Lokasi</label>
-                  <div class="flex gap-2">
-                    <input type="text" x-model="podForm.actual_lat_long" readonly placeholder="-6.261493, 107.084512"
-                           class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl" />
-                    <button type="button" @click="captureGpsLocation()" :disabled="gettingGps"
-                            class="px-3.5 py-2 bg-slate-800 text-white text-xs font-bold rounded-xl">
-                      <span x-text="gettingGps ? 'Mencari...' : 'Ambil GPS'"></span>
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="text-xs font-semibold text-slate-700">Tanda Tangan Penerima (Layar Sentuh / Mouse)</label>
-                    <button type="button" @click="clearSignature()" class="text-xs font-bold text-rose-600 hover:underline">Hapus TTD</button>
-                  </div>
-                  <div class="border-2 border-dashed border-slate-300 rounded-xl overflow-hidden bg-white touch-none">
-                    <canvas id="pod-signature-canvas"
-                            @mousedown="startSignature($event)" @mousemove="drawSignature($event)" @mouseup="endSignature()" @mouseleave="endSignature()"
-                            @touchstart.prevent="startSignature($event)" @touchmove.prevent="drawSignature($event)" @touchend.prevent="endSignature()"
-                            class="w-full h-[150px] block cursor-crosshair"></canvas>
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Foto Bukti Serah Terima (Otomatis Kompres)</label>
-                  <input type="file" accept="image/*" capture="environment" @change="handlePodPhotoUpload($event)"
-                         class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sky-50 file:text-sky-700" />
-                  <template x-if="podForm.photo_base64">
-                    <img :src="podForm.photo_base64" class="mt-3 max-h-48 rounded-xl border border-slate-200 object-cover" />
-                  </template>
-                </div>
-
-                <button @click="submitPodForm()" :disabled="isLoading"
-                        class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow">
-                  Kirim Bukti Pengiriman (e-POD)
-                </button>
-              </div>
-
-              <div x-show="tmsSubTab === 'shipments'" class="space-y-6">
-                <div x-show="manifests.length > 0" class="space-y-2">
-                  <h2 class="text-sm font-bold text-slate-700 uppercase">Daftar Manifest / Surat Jalan (<span x-text="manifests.length"></span>)</h2>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <template x-for="m in manifests" :key="m.manifest_id">
-                      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                        <div class="flex justify-between items-start">
-                          <div>
-                            <span class="text-xs font-extrabold text-sky-700" x-text="m.manifest_id"></span>
-                            <p class="text-sm font-bold text-slate-900" x-text="getPlateNumber(m.vehicle_id) + ' • ' + m.total_do_count + ' DO'"></p>
-                            <p class="text-xs text-slate-500" x-text="'Tanggal: ' + m.trip_date + ' | Driver: ' + m.driver_id"></p>
-                          </div>
-                          <span class="px-2.5 py-1 rounded-full text-xs font-bold"
-                                :class="m.manifest_status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'"
-                                x-text="m.manifest_status"></span>
-                        </div>
-                        <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
-                          <button @click="printManifest(m)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg">
-                            Cetak Surat Jalan
-                          </button>
-                          <button x-show="m.manifest_status !== 'COMPLETED'" @click="completeDeliveryManifest(m)"
-                                  class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg">
-                            Selesaikan Trip (Tutup)
-                          </button>
-                        </div>
-                      </div>
-                    </template>
-                  </div>
-                </div>
-
-                <div class="space-y-2">
-                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <h2 class="text-sm font-bold text-slate-700 uppercase">Seluruh Daftar DO (<span x-text="filteredShipments.length"></span>)</h2>
-                    <div class="flex gap-2">
-                      <input type="text" x-model="shipmentSearch" placeholder="Cari DO / Toko / Manifest..."
-                             class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
-                      <select x-model="shipmentStatusFilter" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
-                        <option value="ALL">Semua Status</option>
-                        <option value="READY_TO_SHIP">READY_TO_SHIP</option>
-                        <option value="ASSIGNED">ASSIGNED</option>
-                        <option value="DELIVERED">DELIVERED</option>
-                        <option value="FAILED_RETURN">FAILED_RETURN</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <template x-for="shp in filteredShipments" :key="shp.shipment_id">
-                      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex justify-between items-start gap-2">
-                        <div>
-                          <span class="text-xs font-bold text-sky-700" x-text="shp.do_number"></span>
-                          <h3 class="font-bold text-slate-900 text-sm mt-0.5" x-text="shp.customer_name"></h3>
-                          <p class="text-xs text-slate-500 mt-1" x-text="shp.delivery_address"></p>
-                          <p x-show="shp.manifest_id" class="text-[11px] font-semibold text-slate-600 mt-1" x-text="'Manifest: ' + shp.manifest_id + ' (Drop #' + shp.drop_sequence + ')'"></p>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0"
-                              :class="{
-                                'bg-amber-100 text-amber-800': shp.shipment_status === 'READY_TO_SHIP',
-                                'bg-sky-100 text-sky-800': shp.shipment_status === 'IN_TRANSIT' || shp.shipment_status === 'ASSIGNED',
-                                'bg-emerald-100 text-emerald-800': shp.shipment_status === 'DELIVERED',
-                                'bg-rose-100 text-rose-800': shp.shipment_status === 'FAILED_RETURN'
-                              }"
-                              x-text="shp.shipment_status"></span>
-                      </div>
-                    </template>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- TAB 4: FMS ARMADA -->
-            <section x-show="activeTab === 'fms'" class="space-y-4">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h1 class="text-xl font-bold text-slate-900">Fleet Management (FMS)</h1>
-                  <p class="text-xs text-slate-500">Armada, Driver, Konsumsi BBM & Jadwal Maintenance/KIR</p>
-                </div>
-                <div class="flex rounded-xl bg-slate-200 p-1 text-xs font-bold self-start">
-                  <button @click="fmsSubTab = 'fleet'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="fmsSubTab === 'fleet' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Armada & Driver</button>
-                  <button @click="fmsSubTab = 'fuel'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="fmsSubTab === 'fuel' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Log BBM</button>
-                  <button @click="fmsSubTab = 'maint'" class="px-3 py-1.5 rounded-lg transition"
-                          :class="fmsSubTab === 'maint' ? 'bg-white text-slate-900 shadow' : 'text-slate-600'">Servis & KIR</button>
-                </div>
-              </div>
-
-              <div x-show="fmsSubTab === 'fleet'" class="space-y-6">
-                <div class="flex flex-wrap gap-2">
-                  <button @click="showAddVehicleModal = true" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl">+ Tambah Armada</button>
-                  <button @click="showAddDriverModal = true" class="px-4 py-2 bg-sky-600 text-white text-xs font-bold rounded-xl">+ Daftarkan Driver</button>
-                </div>
-
-                <div>
-                  <h2 class="text-xs font-bold uppercase text-slate-500 mb-2">Daftar Armada (<span x-text="vehicles.length"></span>)</h2>
-                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <template x-for="v in vehicles" :key="v.vehicle_id">
-                      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                        <div class="flex justify-between items-start">
-                          <div>
-                            <h3 class="font-extrabold text-slate-900 text-base" x-text="v.plate_number"></h3>
-                            <p class="text-xs text-slate-500" x-text="v.brand_model + ' • ' + v.vehicle_type"></p>
-                          </div>
-                          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold"
-                                :class="{
-                                  'bg-emerald-100 text-emerald-800': v.operational_status === 'AVAILABLE',
-                                  'bg-sky-100 text-sky-800': v.operational_status === 'ON_TRIP',
-                                  'bg-rose-100 text-rose-800': v.operational_status === 'IN_MAINTENANCE'
-                                }"
-                                x-text="v.operational_status"></span>
-                        </div>
-                        <div class="text-[11px] text-slate-500 space-y-0.5">
-                          <p x-text="'Odometer: ' + v.current_odometer_km + ' km | Kapasitas: ' + v.max_payload_kg + ' kg'"></p>
-                          <p :class="getExpiryStatus(v.stnk_expiry_date).urgent ? 'text-rose-600 font-bold' : ''"
-                             x-text="'STNK: ' + getExpiryStatus(v.stnk_expiry_date).label"></p>
-                          <p :class="getExpiryStatus(v.kir_expiry_date).urgent ? 'text-rose-600 font-bold' : ''"
-                             x-text="'KIR: ' + getExpiryStatus(v.kir_expiry_date).label"></p>
-                        </div>
-                        <div class="pt-2 border-t border-slate-100 flex gap-2 text-[11px] font-bold">
-                          <button @click="toggleVehicleStatus(v, 'AVAILABLE')" class="text-emerald-600 hover:underline">Set Available</button>
-                          <span class="text-slate-300">|</span>
-                          <button @click="toggleVehicleStatus(v, 'IN_MAINTENANCE')" class="text-rose-600 hover:underline">Set Servis</button>
-                        </div>
-                      </div>
-                    </template>
-                  </div>
-                </div>
-
-                <div>
-                  <h2 class="text-xs font-bold uppercase text-slate-500 mb-2">Daftar Driver Aktif (<span x-text="drivers.length"></span>)</h2>
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <template x-for="d in drivers" :key="d.driver_id">
-                      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                        <h3 class="font-bold text-slate-900 text-sm" x-text="getDriverName(d)"></h3>
-                        <p class="text-xs text-slate-500 mt-0.5" x-text="d.license_type + ' • No: ' + d.license_number"></p>
-                        <p class="text-[11px] text-slate-400 mt-1" x-text="'Unit Tetap: ' + (d.assigned_vehicle_id ? getPlateNumber(d.assigned_vehicle_id) : 'Belum ditentukan')"></p>
-                      </div>
-                    </template>
-                  </div>
-                </div>
-              </div>
-
-              <div x-show="fmsSubTab === 'fuel'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
-                  <h2 class="text-base font-bold text-slate-900 border-b pb-2">Catat Pengisian BBM</h2>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Armada *</label>
-                    <select x-model="fuelForm.vehicle_id" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                      <option value="">-- Pilih No. Polisi --</option>
-                      <template x-for="v in vehicles" :key="v.vehicle_id">
-                        <option :value="v.vehicle_id" x-text="v.plate_number + ' (Odo: ' + v.current_odometer_km + ' km)'"></option>
-                      </template>
-                    </select>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Odometer Baru *</label>
-                      <input type="number" x-model="fuelForm.odometer_km" placeholder="45210" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                    </div>
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis BBM</label>
-                      <select x-model="fuelForm.fuel_type" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                        <option value="BIOSOLAR">Biosolar</option>
-                        <option value="DEXLITE">Dexlite</option>
-                        <option value="PERTALITE">Pertalite</option>
-                        <option value="PERTAMAX">Pertamax</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Liter *</label>
-                      <input type="number" step="0.1" x-model="fuelForm.liters" placeholder="25.5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                    </div>
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Total Biaya (Rp)</label>
-                      <input type="number" x-model="fuelForm.total_cost_idr" placeholder="175000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Foto Struk SPBU</label>
-                    <input type="file" accept="image/*" capture="environment" @change="handleFuelPhotoUpload($event)"
-                           class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold" />
-                  </div>
-                  <button @click="submitFuelLog()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl">
-                    Simpan Log BBM
-                  </button>
-                </div>
-
-                <div class="lg:col-span-2 space-y-2">
-                  <h2 class="text-xs font-bold uppercase text-slate-500">Riwayat Pengisian BBM Terbaru</h2>
-                  <div class="space-y-2">
-                    <template x-for="fl in fuelLogs.slice(0, 15)" :key="fl.fuel_log_id">
-                      <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
-                        <div>
-                          <p class="font-bold text-slate-900" x-text="getPlateNumber(fl.vehicle_id) + ' • ' + fl.liters + ' L (' + fl.fuel_type + ')'"></p>
-                          <p class="text-slate-500" x-text="'Odo: ' + fl.odometer_km + ' km' + (Number(fl.km_per_liter_calc) > 0 ? ' • Rasio: ' + fl.km_per_liter_calc + ' km/L' : '') + ' • ' + formatDateTime(fl.fill_timestamp)"></p>
-                        </div>
-                        <span class="font-extrabold text-slate-800" x-text="'Rp ' + Number(fl.total_cost_idr || 0).toLocaleString('id-ID')"></span>
-                      </div>
-                    </template>
-                  </div>
-                </div>
-              </div>
-
-              <div x-show="fmsSubTab === 'maint'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 h-fit">
-                  <h2 class="text-base font-bold text-slate-900 border-b pb-2">Catat Servis / Perpanjangan KIR</h2>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Armada *</label>
-                    <select x-model="maintForm.vehicle_id" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                      <option value="">-- Pilih No. Polisi --</option>
-                      <template x-for="v in vehicles" :key="v.vehicle_id">
-                        <option :value="v.vehicle_id" x-text="v.plate_number"></option>
-                      </template>
-                    </select>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Pekerjaan</label>
-                      <select x-model="maintForm.maint_type" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                        <option value="PREVENTIVE">Servis Rutin / Oli</option>
-                        <option value="REPAIR">Perbaikan / Darurat</option>
-                        <option value="KIR_STNK">Perpanjangan KIR / STNK</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Jadwal</label>
-                      <input type="date" x-model="maintForm.scheduled_date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan Pekerjaan *</label>
-                    <input type="text" x-model="maintForm.description" placeholder="Contoh: Ganti oli mesin & kampas rem" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Bengkel / Vendor</label>
-                      <input type="text" x-model="maintForm.vendor_workshop" placeholder="Bengkel Resmi" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                    </div>
-                    <div>
-                      <label class="block text-xs font-semibold text-slate-700 mb-1">Biaya (Rp)</label>
-                      <input type="number" x-model="maintForm.cost_idr" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
-                    <select x-model="maintForm.status" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
-                      <option value="SCHEDULED">SCHEDULED (Terjadwal)</option>
-                      <option value="COMPLETED">COMPLETED (Selesai)</option>
-                    </select>
-                  </div>
-                  <button @click="submitMaintenanceLog()" class="w-full py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl">
-                    Simpan Catatan Maintenance
-                  </button>
-                </div>
-
-                <div class="lg:col-span-2 space-y-2">
-                  <h2 class="text-xs font-bold uppercase text-slate-500">Riwayat & Jadwal Maintenance</h2>
-                  <div class="space-y-2">
-                    <template x-for="m in maintLogs" :key="m.maint_id">
-                      <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
-                        <div>
-                          <span class="font-bold text-sky-700" x-text="getPlateNumber(m.vehicle_id) + ' • ' + m.maint_type"></span>
-                          <p class="font-bold text-slate-900 mt-0.5" x-text="m.description"></p>
-                          <p class="text-slate-500" x-text="'Jadwal: ' + m.scheduled_date + ' | Vendor: ' + m.vendor_workshop"></p>
-                        </div>
-                        <div class="text-right">
-                          <span class="px-2 py-0.5 rounded-full font-bold text-[10px]"
-                                :class="m.status
+            <span class="font
